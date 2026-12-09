@@ -91,7 +91,7 @@ export function GiftsList({ items, origin, showHeader = true }: { items: GiftRow
             <Gift className="size-10" />
           </span>
           <h2 className="font-display text-3xl">{items.length === 0 ? "لسه ما عملتش أول هدية." : "مفيش هدايا هنا لسه."}</h2>
-          <p className="max-w-sm leading-7 text-ink-soft">خمسة قوالب مجانية جاهزة: عيد ميلاد، حب، شكر، نجاح، ومفاجأة.</p>
+          <p className="max-w-sm leading-7 text-ink-soft">خمسة قوالب إبداعية مجانية: مفاجأة عيد الميلاد، رسالة إليك، ذكرياتنا، تحدي أعز صديق، وافتح هديتك.</p>
           <Link href="/dashboard/new" className="btn btn-flame">اصنع هدية <ArrowLeft className="size-4" /></Link>
         </div>
       ) : (

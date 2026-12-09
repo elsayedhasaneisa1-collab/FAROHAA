@@ -5,7 +5,7 @@ import { gifts } from "@/db/schema";
 import { isGiftLocked } from "@/lib/gift-rows";
 import { OG, loadDataUrl, loadOgFonts, type OgFont } from "@/lib/og-assets";
 import { arabicLine, chip, stickerText } from "@/lib/og-ui";
-import { getTemplate, type GiftTemplate } from "@/lib/templates";
+import { getTemplate } from "@/lib/templates";
 
 // Only public-safe fields are drawn here. The private message is never part of the image.
 export const dynamic = "force-dynamic";
@@ -16,20 +16,20 @@ export const contentType = "image/png";
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
 
-const OG_BACKGROUND: Record<GiftTemplate["id"], string> = {
+const OG_BACKGROUND: Record<string, string> = {
   birthday: "#FFD1E3",
-  love: "#FFD1BD",
-  thanks: "#EFE6D2",
-  success: "#C9B8FF",
+  letter: "#F1E6FF",
+  memories: "#DDF6E7",
+  challenge: "#E7FFB0",
   surprise: "#D9CFFB",
 };
 
-const HIGHLIGHT: Record<GiftTemplate["id"], string> = {
-  birthday: "عيد ميلاد سعيد!",
-  love: "في رسالة حب ليك!",
-  thanks: "شكراً من القلب!",
-  success: "مبروك النجاح!",
-  surprise: "في هدية مستنياك!",
+const HIGHLIGHT: Record<string, string> = {
+  birthday: "مفاجأة عيد ميلاد!",
+  letter: "رسالة إليك",
+  memories: "ذكرياتنا الحلوة",
+  challenge: "تحدي أعز صديق!",
+  surprise: "افتح هديتك!",
 };
 
 async function findGift(token: string) {
@@ -58,9 +58,9 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
   const template = getTemplate(gift.template);
   const locked = isGiftLocked(gift);
   const when = gift.unlockAt ? dateFormat.format(gift.unlockAt).replace(/[‎‏]/g, "") : "";
-  const background = OG_BACKGROUND[template.id];
-  const highlight = locked ? "هديتك لسه بتتغلّف!" : HIGHLIGHT[template.id];
-  const highlightBg = locked ? OG.lime : template.id === "thanks" ? "#E8B84B" : template.primary;
+  const background = OG_BACKGROUND[template.id] ?? OG.lilac;
+  const highlight = locked ? "هديتك لسه بتتغلّف!" : HIGHLIGHT[template.id] ?? "في هدية مستنياك!";
+  const highlightBg = locked ? OG.lime : template.primary;
   // Pre-rasterized template sticker (emoji artwork) avoids a gray fallback box that next/og draws
   // when color emoji are shaped together with the custom Arabic TTF fonts.
   const badge = await loadDataUrl(`images/badge-${template.id}.png`, "image/png");

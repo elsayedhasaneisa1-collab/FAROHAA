@@ -31,5 +31,13 @@ next-env.d.ts
 # Temporary inspection output
 og-preview/
 
+# Runtime uploaded gift images (stored locally per deployment, served via /api/media)
+public/uploads/*
+!public/uploads/.gitkeep
+/data/uploads/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
 # TypeScript incremental build info
 *.tsbuildinfo

@@ -19,27 +19,101 @@ function refresh() {
   revalidatePath("/dashboard/gifts");
 }
 
+function cleanText(value: unknown, max: number): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/** Accepts http(s) URLs or locally uploaded /uploads files only. */
+function safeMediaUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const v = value.trim();
+  if (!v || v.length > 1500) return undefined;
+  if (v.startsWith("/api/media/")) {
+    const name = v.slice("/api/media/".length);
+    if (!name.includes("..") && /^[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp|gif|avif)$/i.test(name)) return `/api/media/${name}`;
+    return undefined;
+  }
+  if (v.startsWith("/uploads/")) {
+    const name = v.slice("/uploads/".length);
+    if (!name.includes("..") && /^[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp|gif|avif)$/i.test(name)) return `/uploads/${name}`;
+    return undefined;
+  }
+  try {
+    const url = new URL(v);
+    if (["http:", "https:"].includes(url.protocol)) return url.href;
+  } catch {
+    // invalid URL → drop
+  }
+  return undefined;
+}
+
 function sanitizeConfig(template: string, raw: unknown): GiftConfig {
   const input = (raw ?? {}) as Record<string, unknown>;
   const config: GiftConfig = {};
 
-  if (template === "birthday" && input.age !== undefined && input.age !== "") {
-    const age = Math.round(Number(input.age));
-    if (Number.isFinite(age)) config.age = Math.min(120, Math.max(1, age));
-  }
+  const age = Math.round(Number(input.age));
+  if (Number.isFinite(age) && age >= 1) config.age = Math.min(120, age);
 
-  if (template === "love" && typeof input.photoUrl === "string" && input.photoUrl.trim()) {
-    try {
-      const url = new URL(input.photoUrl.trim());
-      if (["https:", "http:"].includes(url.protocol) && input.photoUrl.length <= 1500) config.photoUrl = url.href;
-    } catch {
-      // Ignore invalid photo URLs; the rest of the gift is still created.
+  const photoUrl = safeMediaUrl(input.photoUrl);
+  if (photoUrl) config.photoUrl = photoUrl;
+
+  const headline = cleanText(input.headline, 90);
+  if (headline) config.headline = headline;
+
+  if (template === "birthday") {
+    const greeting = cleanText(input.greeting, 600);
+    if (greeting) config.greeting = greeting;
+    const finalSurprise = cleanText(input.finalSurprise, 300);
+    if (finalSurprise) config.finalSurprise = finalSurprise;
+    if (Array.isArray(input.photos)) {
+      config.photos = input.photos.slice(0, 12).map((p, i) => {
+        const item = (p ?? {}) as Record<string, unknown>;
+        return { id: `p_${i}`, url: safeMediaUrl(item.url) ?? "", caption: cleanText(item.caption, 60) };
+      }).filter((p) => p.url);
     }
   }
 
-  if ((template === "thanks" || template === "success") && typeof input.headline === "string") {
-    const headline = input.headline.trim().slice(0, 90);
-    if (headline) config.headline = headline;
+  if (template === "letter") {
+    const letterTitle = cleanText(input.letterTitle, 80);
+    if (letterTitle) config.letterTitle = letterTitle;
+    const signature = cleanText(input.signature, 80);
+    if (signature) config.signature = signature;
+  }
+
+  if (template === "memories") {
+    const closing = cleanText(input.closing, 600);
+    if (closing) config.closing = closing;
+    if (Array.isArray(input.memories)) {
+      config.memories = input.memories.slice(0, 8).map((m, i) => {
+        const item = (m ?? {}) as Record<string, unknown>;
+        return {
+          id: `m_${i}`,
+          date: cleanText(item.date, 40),
+          title: cleanText(item.title, 90),
+          description: cleanText(item.description, 500),
+          photo: safeMediaUrl(item.photo) ?? "",
+        };
+      }).filter((m) => m.title || m.description || m.photo);
+    }
+  }
+
+  if (template === "challenge") {
+    const closing = cleanText(input.closing, 600);
+    if (closing) config.closing = closing;
+    if (Array.isArray(input.questions)) {
+      config.questions = input.questions.slice(0, 10).map((q, i) => {
+        const item = (q ?? {}) as Record<string, unknown>;
+        const options = Array.isArray(item.options) ? item.options.map((o) => cleanText(o, 120)).slice(0, 4) : [];
+        while (options.length < 4) options.push("");
+        const answer = Number(item.answer);
+        return { id: `q_${i}`, q: cleanText(item.q, 160) || `سؤال ${i + 1}`, options, answer: Number.isInteger(answer) ? Math.min(3, Math.max(0, answer)) : 0 };
+      });
+    }
+  }
+
+  if (template === "surprise") {
+    const extraSurprise = cleanText(input.extraSurprise, 400);
+    if (extraSurprise) config.extraSurprise = extraSurprise;
   }
 
   return config;

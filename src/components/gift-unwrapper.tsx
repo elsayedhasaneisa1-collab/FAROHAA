@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowUpLeft, Gift, Heart, Lock, Send, Sparkles } from "lucide-react";
+import { ArrowUpLeft, Gift, Lock, Send, Sparkles } from "lucide-react";
 import { openGiftAction, reactToGiftAction } from "@/app/gift-actions";
 import { Burst } from "@/components/motion";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
-import { TemplateStage } from "@/components/gift-stages";
+import { TemplateRuntime } from "@/components/templates/registry";
 import { Logo } from "@/components/ui";
 import { playSound } from "@/lib/sound";
 import { REACTIONS } from "@/lib/gifts";
@@ -79,7 +79,7 @@ function ReactionPanel({ token, senderName }: { token: string; senderName: strin
   }
 
   return (
-    <div className="card rise-in relative mt-8 bg-white p-6 text-center" style={{ animationDelay: "750ms" }}>
+    <div className="card rise-in relative mt-8 bg-white p-6 text-center">
       <Burst fire={fire} effect="hearts" count={22} spread={0.6} />
       {sent ? (
         <div className="rise-in">
@@ -145,11 +145,6 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
   const parts: Parts | null =
     left === null ? null : { d: Math.floor(left / 86400000), h: Math.floor(left / 3600000) % 24, m: Math.floor(left / 60000) % 60, s: Math.floor(left / 1000) % 60 };
 
-  function celebrate(effect?: EffectId) {
-    if (effect) setBurstEffect(effect);
-    setFire((f) => f + 1);
-  }
-
   function open() {
     if (locked || pending || stage !== "idle") return;
     setError("");
@@ -164,7 +159,7 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
       setStage("opening");
       setFire((f) => f + 1);
       playSound("open");
-      await new Promise((resolve) => window.setTimeout(resolve, 650));
+      await new Promise((resolve) => window.setTimeout(resolve, 700));
       setSurprise({ message: result.message, surpriseUrl: result.surpriseUrl });
       setStage("open");
       setFire((f) => f + 1);
@@ -172,20 +167,19 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col overflow-hidden px-5 py-8 transition-[background] duration-700" style={{ background: template.pageBg }}>
-      <Burst fire={fire} effect={burstEffect} fixed count={stage === "open" ? 60 : 36} />
-      <div className="absolute -end-24 -top-24 size-72 rounded-full border-2 border-ink bg-white/20" />
-      <span className="spin-slow absolute start-8 top-36 font-display text-7xl text-flame">✳</span>
-      <span className="float-soft absolute end-10 bottom-28 font-display text-8xl text-ink/20">✦</span>
+    <main className="relative flex min-h-screen flex-col overflow-hidden px-4 py-8 transition-[background] duration-700 sm:px-5" style={{ background: template.pageBg }}>
+      <Burst fire={fire} effect={burstEffect} fixed count={stage === "open" ? 40 : 36} />
+      <div className="pointer-events-none absolute -end-24 -top-24 size-72 rounded-full border-2 border-ink bg-white/20" />
+      <span className="spin-slow pointer-events-none absolute start-8 top-36 font-display text-7xl text-flame">✳</span>
 
       <div className="relative mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
         <Link href="/"><Logo swing /></Link>
         <SoundToggle compact className="grid size-10 place-items-center rounded-full border-2 border-ink bg-white shadow-hard-sm" />
       </div>
 
-      <div className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center py-12 text-center">
+      <div className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center py-10 text-center">
         {stage !== "open" ? (
-          <div key={locked ? "locked" : "ready"} className="rise-in flex flex-col items-center">
+          <div key={locked ? "locked" : "ready"} className="rise-in flex w-full flex-col items-center">
             <span className="chip bg-white">
               {locked ? <>⏳ مفاجأة بميعاد</> : <><Sparkles className="size-4" /> رسالة مخصوصة ليك · قالب {template.name}</>}
             </span>
@@ -234,38 +228,19 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
           </div>
         ) : surprise ? (
           <div className="w-full">
-            <span className="chip rise-in bg-white">{gift.occasion} ♥ · {template.name}</span>
-
-            <div className="rise-in mt-6">
-              <TemplateStage templateId={gift.template} config={gift.config} celebrate={celebrate} />
-              <p className="mt-1 text-xs font-bold text-ink-soft/80">{template.stageHint}</p>
-            </div>
-
-            <div className="card gift-card-pattern rise-in mt-6 bg-white p-7 sm:p-10" style={{ animationDelay: "120ms" }}>
-              <span className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl border-2 border-ink text-3xl" style={{ background: template.pageBg }}>{template.emoji}</span>
-              <p className="rise-in font-display text-3xl sm:text-4xl" style={{ animationDelay: "200ms" }}>إلى {gift.recipientName}،</p>
-              <p className="rise-in mt-6 whitespace-pre-wrap break-words text-xl leading-10 text-ink-soft sm:text-2xl" style={{ animationDelay: "360ms" }}>
-                {surprise.message}
-              </p>
-              {surprise.surpriseUrl ? (
-                <span className="rise-in mt-8 inline-block" style={{ animationDelay: "520ms" }}>
-                  <span className="pulse-ring inline-flex rounded-full">
-                    <a href={surprise.surpriseUrl} target="_blank" rel="noopener noreferrer" data-sound="send" className="btn btn-flame btn-lg">
-                      ولسه في مفاجأة ليك! <ArrowUpLeft className="size-5" />
-                    </a>
-                  </span>
-                </span>
-              ) : null}
-              <div className="mt-10 flex items-center justify-between border-t-2 border-dashed border-ink pt-6">
-                <span className="font-display text-2xl">فرحة ديجيتال</span>
-                <span className="flex items-center gap-1 font-bold">من {gift.senderName} <Heart className="size-4 fill-flame" /></span>
-              </div>
-            </div>
+            <TemplateRuntime
+              id={gift.template}
+              config={gift.config}
+              recipient={gift.recipientName}
+              sender={gift.senderName}
+              message={surprise.message}
+              extraUrl={surprise.surpriseUrl || undefined}
+            />
 
             <ReactionPanel token={gift.token} senderName={gift.senderName} />
 
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/dashboard/new" className="btn btn-white">ردّها بهدية على ذوقك <ArrowUpLeft className="size-4" /></Link>
+              <Link href="/dashboard/new" className="btn btn-white">اعمل هدية تانية <ArrowUpLeft className="size-4" /></Link>
               <InstallButton label="ثبّت الهدية كتطبيق" className="btn btn-lime" />
             </div>
           </div>
