@@ -8,10 +8,11 @@ import { Burst } from "@/components/motion";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
 import { TemplateRuntime } from "@/components/templates/registry";
+import { ChristmasTemplate, type ChristmasUnlocked } from "@/components/templates/christmas-template";
 import { Logo } from "@/components/ui";
 import { playSound } from "@/lib/sound";
 import { REACTIONS } from "@/lib/gifts";
-import { getTemplate, type EffectId, type GiftConfig, type GiftTemplate } from "@/lib/templates";
+import { getTemplate, type EffectId, type GiftConfig } from "@/lib/templates";
 
 type GiftPayload = {
   token: string;
@@ -25,7 +26,7 @@ type GiftPayload = {
   lockedInitially: boolean;
 };
 
-type Surprise = { message: string; surpriseUrl: string };
+type Surprise = { message: string; surpriseUrl: string; config: GiftConfig | null };
 type Parts = { d: number; h: number; m: number; s: number };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -34,14 +35,14 @@ const unlockFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "full", timeS
 function Countdown({ parts, label }: { parts: Parts | null; label: string }) {
   const units = [["d", "يوم"], ["h", "ساعة"], ["m", "دقيقة"], ["s", "ثانية"]] as const;
   return (
-    <div className="mt-9">
-      <div className="flex justify-center gap-2 sm:gap-3">
+    <div className="mt-9 w-full max-w-[23rem] sm:max-w-md">
+      <div className="grid grid-cols-4 gap-2 sm:gap-3">
         {units.map(([key, unit]) => (
-          <div key={key} className="card w-[4.6rem] overflow-hidden bg-white px-2 py-3 sm:w-24">
-            <span key={parts ? parts[key] : "x"} className="tick block font-display text-4xl leading-none tabular-nums sm:text-5xl">
+          <div key={key} className="card min-w-0 overflow-hidden bg-white px-1.5 py-3 sm:px-2">
+            <span key={parts ? parts[key] : "x"} className="tick block font-display text-3xl leading-none tabular-nums sm:text-5xl">
               {parts ? pad(parts[key]) : "--"}
             </span>
-            <span className="mt-2 block text-xs font-bold text-ink-soft">{unit}</span>
+            <span className="mt-2 block text-[11px] font-bold text-ink-soft sm:text-xs">{unit}</span>
           </div>
         ))}
       </div>
@@ -118,12 +119,13 @@ function ReactionPanel({ token, senderName }: { token: string; senderName: strin
   );
 }
 
-export function GiftUnwrapper({ gift, template: templateProp }: { gift: GiftPayload; template?: GiftTemplate }) {
-  const template = templateProp ?? getTemplate(gift.template);
+export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
+  const template = getTemplate(gift.template);
   const unlockMs = gift.unlockAt ? new Date(gift.unlockAt).getTime() : 0;
   const [now, setNow] = useState<number | null>(null);
   const [stage, setStage] = useState<"idle" | "opening" | "open">("idle");
   const [surprise, setSurprise] = useState<Surprise | null>(null);
+  const [christmasComplete, setChristmasComplete] = useState(false);
   const [fire, setFire] = useState(0);
   const [burstEffect, setBurstEffect] = useState<EffectId>(template.effect);
   const [error, setError] = useState("");
@@ -160,10 +162,18 @@ export function GiftUnwrapper({ gift, template: templateProp }: { gift: GiftPayl
       setFire((f) => f + 1);
       playSound("open");
       await new Promise((resolve) => window.setTimeout(resolve, 700));
-      setSurprise({ message: result.message, surpriseUrl: result.surpriseUrl });
+      setSurprise({ message: result.message, surpriseUrl: result.surpriseUrl, config: result.config });
       setStage("open");
       setFire((f) => f + 1);
     });
+  }
+
+  async function openChristmas(): Promise<ChristmasUnlocked | null> {
+    const result = await openGiftAction(gift.token);
+    if (!result.ok) return null;
+    setSurprise({ message: result.message, surpriseUrl: result.surpriseUrl, config: result.config });
+    setStage("open");
+    return { message: result.message, surpriseUrl: result.surpriseUrl, config: result.config };
   }
 
   return (
@@ -178,7 +188,24 @@ export function GiftUnwrapper({ gift, template: templateProp }: { gift: GiftPayl
       </div>
 
       <div className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center py-10 text-center">
-        {stage !== "open" ? (
+        {gift.template === "christmas" && !locked ? (
+          <div className="w-full min-w-0">
+            <ChristmasTemplate
+              recipient={gift.recipientName}
+              sender={gift.senderName}
+              message={surprise?.message ?? ""}
+              config={surprise?.config ?? {}}
+              extraUrl={surprise?.surpriseUrl || undefined}
+              onOpen={openChristmas}
+              onComplete={() => setChristmasComplete(true)}
+            />
+            {christmasComplete ? <ReactionPanel token={gift.token} senderName={gift.senderName} /> : null}
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/dashboard/new" className="btn btn-white">ابعث سحر الكريسماس<ArrowUpLeft className="size-4" /></Link>
+              <InstallButton label="ثبّت الهدية كتطبيق" className="btn btn-lime" />
+            </div>
+          </div>
+        ) : stage !== "open" ? (
           <div key={locked ? "locked" : "ready"} className="rise-in flex w-full flex-col items-center">
             <span className="chip bg-white">
               {locked ? <>⏳ مفاجأة بميعاد</> : <><Sparkles className="size-4" /> رسالة مخصوصة ليك · قالب {template.name}</>}
@@ -230,7 +257,7 @@ export function GiftUnwrapper({ gift, template: templateProp }: { gift: GiftPayl
           <div className="w-full">
             <TemplateRuntime
               id={gift.template}
-              config={gift.config}
+              config={surprise.config ?? gift.config}
               recipient={gift.recipientName}
               sender={gift.senderName}
               message={surprise.message}

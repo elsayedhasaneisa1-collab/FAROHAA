@@ -59,7 +59,7 @@ export function GiftsList({ items, origin, showHeader = true }: { items: GiftRow
         <>
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <Chip tone="lilac">منك وليهم ♥ · ٥ قوالب</Chip>
+              <Chip tone="lilac">منك وليهم ♥ · Christmas Magic</Chip>
               <h1 className="mt-4 font-display text-[clamp(2.4rem,4vw,3.5rem)]">هداياك اللي فرّحت حد.</h1>
               <p className="mt-2 text-ink-soft">تابع مين فتح هديته، وشوف ردودهم أول بأول.</p>
             </div>
@@ -91,7 +91,7 @@ export function GiftsList({ items, origin, showHeader = true }: { items: GiftRow
             <Gift className="size-10" />
           </span>
           <h2 className="font-display text-3xl">{items.length === 0 ? "لسه ما عملتش أول هدية." : "مفيش هدايا هنا لسه."}</h2>
-          <p className="max-w-sm leading-7 text-ink-soft">خمسة قوالب إبداعية مجانية: مفاجأة عيد الميلاد، رسالة إليك، ذكرياتنا، تحدي أعز صديق، وافتح هديتك.</p>
+          <p className="max-w-sm leading-7 text-ink-soft">جرّب سحر الكريسماس: ليلة ثلجية، رسالة سانتا، صندوق هدية، وأمنية من القلب.</p>
           <Link href="/dashboard/new" className="btn btn-flame">اصنع هدية <ArrowLeft className="size-4" /></Link>
         </div>
       ) : (

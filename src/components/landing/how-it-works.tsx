@@ -96,7 +96,7 @@ export function HowItWorks() {
   const step = STEPS[active];
 
   return (
-    <section id="how" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-20 lg:py-24">
+    <section id="how" className="mx-auto max-w-7xl scroll-mt-24 overflow-x-clip px-4 py-20 sm:px-5 lg:py-24">
       <Reveal className="text-center">
         <Chip tone="lime">ببساطة · جرّبها بنفسك</Chip>
         <h2 className="mt-5 font-display text-[clamp(2.4rem,5vw,4rem)]">من فكرة صغيرة لفرحة كبيرة.</h2>
@@ -105,11 +105,11 @@ export function HowItWorks() {
 
       <Reveal className="mt-12">
         <div
-          className="grid gap-5 lg:grid-cols-[minmax(0,400px)_1fr] lg:gap-8"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-8"
           onPointerEnter={(e) => { if (e.pointerType === "mouse") { hovering.current = true; setPaused(true); } }}
           onPointerLeave={(e) => { if (e.pointerType === "mouse") { hovering.current = false; setPaused(false); } }}
         >
-          <div role="tablist" aria-label="خطوات عمل الهدية" onKeyDown={onTabsKey} className="grid grid-cols-3 gap-2 lg:flex lg:flex-col lg:gap-3">
+          <div role="tablist" aria-label="خطوات عمل الهدية" onKeyDown={onTabsKey} className="grid min-w-0 grid-cols-3 gap-2 lg:flex lg:flex-col lg:gap-3">
             {STEPS.map((item, i) => {
               const selected = i === active;
               const Icon = item.icon;
@@ -122,7 +122,7 @@ export function HowItWorks() {
                   aria-controls="how-stage"
                   data-sound="pop"
                   onClick={() => go(i)}
-                  className={`relative overflow-hidden rounded-2xl border-2 border-ink p-3 text-start transition duration-300 lg:rounded-3xl lg:p-5 ${
+                  className={`relative min-w-0 overflow-hidden rounded-2xl border-2 border-ink p-2.5 text-start transition duration-300 sm:p-3 lg:rounded-3xl lg:p-5 ${
                     selected ? "bg-ink text-paper shadow-hard" : "bg-white hover:-translate-y-0.5 hover:shadow-hard-sm"
                   }`}
                 >
@@ -142,7 +142,7 @@ export function HowItWorks() {
             })}
           </div>
 
-          <div id="how-stage" role="tabpanel" className="relative overflow-hidden rounded-[2rem] border-2 border-ink p-5 shadow-hard-lg transition-colors duration-700 sm:p-8" style={{ backgroundColor: step.stage }}>
+          <div id="how-stage" role="tabpanel" className="relative min-w-0 overflow-hidden rounded-[2rem] border-2 border-ink p-4 shadow-hard-lg transition-colors duration-700 sm:p-8" style={{ backgroundColor: step.stage }}>
             <span className="spin-slow absolute -end-6 -top-6 font-display text-8xl text-ink/10">✳</span>
             <div key={active} className="rise-in relative mx-auto max-w-md">
               <p className="mb-4 flex items-center gap-2 text-sm font-bold lg:hidden"><span className="font-display">{step.n}</span> {step.text}</p>
@@ -186,9 +186,9 @@ export function HowItWorks() {
                 <div className="space-y-3">
                   <div className="rounded-[1.5rem] border-2 border-ink bg-white p-4 shadow-hard">
                     <p className="label">رابط الهدية</p>
-                    <div className="flex items-center gap-2">
-                      <span dir="ltr" className="field flex-1 truncate text-xs text-muted">farha.digital/g/•••••••••</span>
-                      <button type="button" data-sound="pop" onClick={() => { setCopied(true); hold(); window.setTimeout(() => setCopied(false), 1600); }} className="btn btn-lime btn-sm">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span dir="ltr" className="field min-w-0 flex-1 truncate text-xs text-muted">farha.digital/g/•••••••••</span>
+                      <button type="button" data-sound="pop" onClick={() => { setCopied(true); hold(); window.setTimeout(() => setCopied(false), 1600); }} className="btn btn-lime btn-sm shrink-0">
                         {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? "اتنسخ" : "انسخ"}
                       </button>
                     </div>

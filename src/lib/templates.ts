@@ -3,7 +3,7 @@
 
 export type EffectId = "confetti" | "hearts" | "stars";
 
-export type TemplateId = "birthday" | "letter" | "memories" | "challenge" | "surprise";
+export type TemplateId = "christmas" | "birthday" | "letter" | "memories" | "challenge" | "surprise";
 
 export type TemplatePhoto = { id: string; url: string; caption?: string };
 export type MemoryItem = { id: string; date: string; title: string; description: string; photo?: string };
@@ -15,6 +15,9 @@ export type GiftConfig = {
   age?: number;
   photoUrl?: string;
   headline?: string;
+  // Christmas Magic
+  christmasMessage?: string;
+  newYearWish?: string;
   // birthday
   photos?: TemplatePhoto[];
   greeting?: string;
@@ -32,8 +35,7 @@ export type GiftConfig = {
 };
 
 export type GiftTemplate = {
-  /** Canonical ids are listed in TemplateId; the database catalog may add more (string). */
-  id: string;
+  id: TemplateId;
   name: string;
   tagline: string;
   description: string;
@@ -51,7 +53,8 @@ export type GiftTemplate = {
   stageHint: string;
 };
 
-export const TEMPLATES: GiftTemplate[] = [
+/** Retained exclusively for backwards-compatible rendering of published gifts. */
+export const LEGACY_TEMPLATES: GiftTemplate[] = [
   {
     id: "birthday",
     name: "مفاجأة عيد الميلاد",
@@ -134,6 +137,26 @@ export const TEMPLATES: GiftTemplate[] = [
   },
 ];
 
+export const CHRISTMAS_TEMPLATE: GiftTemplate = {
+  id: "christmas",
+  name: "سحر الكريسماس",
+  tagline: "Christmas Magic · ليلة مليانة مفاجآت",
+  description: "ليلة شتوية سينمائية: شجرة مضيئة، رسالة من سانتا، صندوق ثلاثي الأبعاد، وأمنية للسنة الجديدة.",
+  emoji: "🎄",
+  occasion: "الكريسماس",
+  effect: "stars",
+  pageBg: "linear-gradient(155deg,#edf2e7 0%,#f6f1e7 55%,#eadcf6 100%)",
+  primary: "#FF5A36",
+  accent: "#D9FF4F",
+  soft: "#F6F1E7",
+  features: ["ليلة ثلجية وشجرة مضيئة", "ظرف سانتا التفاعلي", "صندوق مفاجأة ثلاثي الأبعاد", "أمنية السنة الجديدة"],
+  closedCta: "افتح مفاجأتك",
+  stageHint: "اكتشف رسالة سانتا، ثم افتح هديتك وأضئ أمنيتك",
+};
+
+/** Only this catalog is offered for new gifts. No legacy data or renderer is deleted. */
+export const TEMPLATES: GiftTemplate[] = [CHRISTMAS_TEMPLATE];
+
 export const DEFAULT_QUIZ: QuizQuestion[] = [
   { id: "q1", q: "أول حاجة بتعملها لما نتقابل؟", options: ["أحضنك وأسلم عليك", "أضحك على حاجة قديمة", "أطلب أكل على طول", "أسألك عن أخبارك"], answer: 0 },
   { id: "q2", q: "المكان المفضل لخروجتنا؟", options: ["كافيه هادي", "مطعم جديد", "مول وتسوق", "مغامرة في مكان جديد"], answer: 3 },
@@ -153,8 +176,10 @@ export const DEFAULT_MEMORIES: MemoryItem[] = [
   { id: "m3", date: "لحظة فخر", title: "لما حققنا حلمنا", description: "وقفنا جنب بعض في لحظة نجاح كبيرة، وفخور بيك يا أغلى صاحب.", photo: "" },
 ];
 
-export function defaultConfig(id: string): GiftConfig {
+export function defaultConfig(id: TemplateId): GiftConfig {
   switch (id) {
+    case "christmas":
+      return { christmasMessage: "", newYearWish: "", closing: "", photoUrl: "", photos: [] };
     case "birthday":
       return { age: 25, photos: [], greeting: "", finalSurprise: "" };
     case "letter":
@@ -163,7 +188,7 @@ export function defaultConfig(id: string): GiftConfig {
       return { memories: DEFAULT_MEMORIES.map((m) => ({ ...m })), closing: "" };
     case "challenge":
       return { questions: DEFAULT_QUIZ.map((q) => ({ ...q, options: [...q.options] })), closing: "" };
-    default:
+    case "surprise":
       return { photoUrl: "", extraSurprise: "" };
   }
 }
@@ -175,21 +200,13 @@ const LEGACY_ALIAS: Record<string, TemplateId> = {
 };
 
 export function getTemplate(id: string | null | undefined): GiftTemplate {
-  const canonical = (id ?? "") as TemplateId;
-  const direct = TEMPLATES.find((template) => template.id === canonical);
-  if (direct) return direct;
-  const aliased = LEGACY_ALIAS[id ?? ""];
-  if (aliased) return TEMPLATES.find((template) => template.id === aliased) as GiftTemplate;
-  return TEMPLATES[4];
+  const catalog = [...TEMPLATES, ...LEGACY_TEMPLATES];
+  const key = LEGACY_ALIAS[id ?? ""] ?? id;
+  return catalog.find((template) => template.id === key) ?? CHRISTMAS_TEMPLATE;
 }
 
 export function isTemplateId(value: unknown): value is TemplateId {
-  return typeof value === "string" && TEMPLATES.some((template) => template.id === value);
-}
-
-/** True for canonical ids and for legacy ids that are mapped to a canonical template. */
-export function isKnownTemplateId(value: unknown): value is string {
-  return typeof value === "string" && (TEMPLATES.some((template) => template.id === value) || value in LEGACY_ALIAS);
+  return typeof value === "string" && [...TEMPLATES, ...LEGACY_TEMPLATES].some((template) => template.id === value);
 }
 
 export function uid(prefix = "id"): string {

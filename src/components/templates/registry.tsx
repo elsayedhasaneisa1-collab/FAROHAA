@@ -7,6 +7,7 @@ import { LetterTemplate } from "./letter-template";
 import { MemoriesTemplate } from "./memories-template";
 import { ChallengeTemplate } from "./challenge-template";
 import { GiftboxTemplate } from "./giftbox-template";
+import { ChristmasTemplate } from "./christmas-template";
 
 export function TemplateRuntime({
   id,
@@ -32,6 +33,8 @@ export function TemplateRuntime({
   };
 
   switch (id) {
+    case "christmas":
+      return <ChristmasTemplate {...props} />;
     case "birthday":
       return <BirthdayTemplate {...props} />;
     case "letter":

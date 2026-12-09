@@ -1,55 +1,181 @@
-import { randomBytes } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { NextResponse } from "next/server";
-import { db } from "@/db";
-import { users } from "@/db/schema";
-import { createSession, hashPassword } from "@/lib/auth";
+import { NextResponse, type NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import {
+  SESSION_COOKIE,
+  issueSessionRecord,
+  syncSupabaseUserProfile,
+  upsertGoogleUserProfile,
+} from "@/lib/auth";
+import {
+  GOOGLE_OAUTH_COOKIE,
+  buildAuthErrorRedirect,
+  decodeOAuthCookie,
+  exchangeDirectGoogleCode,
+  getDirectGoogleConfig,
+  getGoogleAuthMode,
+  verifyOAuthState,
+} from "@/lib/google-oauth";
+import { sanitizeAuthMode, sanitizeNextPath } from "@/lib/oauth-shared";
 import { getAppOrigin } from "@/lib/queries";
-import { createOAuthClient, safeNext } from "@/lib/supabase/oauth";
-import { isSupabaseAuthEnabled } from "@/lib/supabase/server";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// OAuth callback: exchanges the code for a Supabase Auth user, then signs the visitor in
-// with the app's own session cookie. A local profile is created on first sign-in.
-export async function GET(request: Request) {
+type CookieToSet = {
+  name: string;
+  value: string;
+  options?: Parameters<NextResponse["cookies"]["set"]>[2];
+};
+
+function clearOAuthCookie(response: NextResponse, secure: boolean) {
+  response.cookies.set(GOOGLE_OAUTH_COOKIE, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    path: "/auth/callback",
+    maxAge: 0,
+  });
+}
+
+/**
+ * Handles OAuth redirects from Google (either through Supabase Auth or direct Google OAuth 2.0).
+ * Exchanges the authorization code server-side, syncs/creates public.users, and redirects safely.
+ */
+export async function GET(request: NextRequest) {
   const origin = await getAppOrigin();
-  const url = new URL(request.url);
-  const fail = () => NextResponse.redirect(new URL("/login?error=google", origin));
-  if (!isSupabaseAuthEnabled()) return fail();
+  const secure = process.env.COOKIE_SECURE === "true" || origin.startsWith("https://");
+  const params = request.nextUrl.searchParams;
+  const stored = decodeOAuthCookie(request.cookies.get(GOOGLE_OAUTH_COOKIE)?.value);
 
-  const code = url.searchParams.get("code");
-  if (!code) return fail();
+  const authMode = stored?.mode ?? sanitizeAuthMode(params.get("mode"));
+  const next = stored?.next ?? sanitizeNextPath(params.get("next"));
 
-  let authUser: { id: string; email?: string; user_metadata?: Record<string, unknown> };
-  try {
-    const { client, clear } = await createOAuthClient();
-    const { data, error } = await client.auth.exchangeCodeForSession(code);
-    await clear(); // the verifier was consumed (or the code was invalid) → cookie removed
-    if (error || !data.user?.email) return fail();
-    authUser = data.user;
-  } catch {
-    return fail();
+  const providerError = params.get("error");
+  if (providerError) {
+    const code = providerError === "access_denied" ? "cancelled" : "oauth_failed";
+    const res = NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, code, next));
+    clearOAuthCookie(res, secure);
+    return res;
   }
 
-  const email = authUser.email!.trim().toLowerCase().slice(0, 120);
-  try {
-    let [profile] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
-    if (!profile) {
-      const meta = authUser.user_metadata ?? {};
-      const displayName = typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : "";
-      const name = (displayName.trim() || email.split("@")[0]).slice(0, 60) || "مستخدم";
-      // Supabase manages the password; the local hash is random and can never be used to log in.
-      const passwordHash = await hashPassword(randomBytes(32).toString("hex"));
-      await db.insert(users).values({ id: authUser.id, name, email, passwordHash }).onConflictDoNothing();
-      [profile] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  const code = params.get("code")?.trim() ?? "";
+  if (!code) {
+    const res = NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, "missing_code", next));
+    clearOAuthCookie(res, secure);
+    return res;
+  }
+
+  const strategy = getGoogleAuthMode();
+
+  if (strategy === "supabase") {
+    const config = getSupabasePublicConfig();
+    if (!config) {
+      return NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, "not_configured", next));
     }
-    if (!profile) return fail();
-    await createSession(profile.id);
-  } catch {
-    return fail();
+
+    const pendingCookies: CookieToSet[] = [];
+    const supabase = createServerClient(config.url, config.anonKey, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          pendingCookies.push(...cookiesToSet);
+        },
+      },
+    });
+
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error || !data.user) {
+      return NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, "oauth_failed", next));
+    }
+
+    const profile = await syncSupabaseUserProfile(data.user);
+    if (!profile) {
+      await supabase.auth.signOut().catch(() => undefined);
+      const res = NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, "inactive", next));
+      for (const { name, value, options } of pendingCookies) {
+        res.cookies.set(name, value, options);
+      }
+      return res;
+    }
+
+    const response = NextResponse.redirect(new URL(next, origin));
+    for (const { name, value, options } of pendingCookies) {
+      response.cookies.set(name, value, options);
+    }
+    clearOAuthCookie(response, secure);
+    return response;
   }
 
-  return NextResponse.redirect(new URL(safeNext(url.searchParams.get("next")), origin));
+  if (strategy === "direct") {
+    const direct = getDirectGoogleConfig();
+    if (!direct) {
+      const res = NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, "not_configured", next));
+      clearOAuthCookie(res, secure);
+      return res;
+    }
+
+    const stateParam = params.get("state");
+    if (!stored || !verifyOAuthState(stored.state, stateParam)) {
+      const res = NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, "invalid_state", next));
+      clearOAuthCookie(res, secure);
+      return res;
+    }
+
+    try {
+      const googleProfile = await exchangeDirectGoogleCode({
+        code,
+        codeVerifier: stored.codeVerifier,
+        redirectUri: `${origin}/auth/callback`,
+        clientId: direct.clientId,
+        clientSecret: direct.clientSecret,
+      });
+
+      if (!googleProfile) {
+        const res = NextResponse.redirect(buildAuthErrorRedirect(origin, stored.mode, "oauth_failed", stored.next));
+        clearOAuthCookie(res, secure);
+        return res;
+      }
+
+      if (!googleProfile.emailVerified) {
+        const res = NextResponse.redirect(buildAuthErrorRedirect(origin, stored.mode, "unverified_email", stored.next));
+        clearOAuthCookie(res, secure);
+        return res;
+      }
+
+      const user = await upsertGoogleUserProfile({
+        email: googleProfile.email,
+        name: googleProfile.name,
+        avatarUrl: googleProfile.avatarUrl,
+      });
+
+      if (!user) {
+        const res = NextResponse.redirect(buildAuthErrorRedirect(origin, stored.mode, "inactive", stored.next));
+        clearOAuthCookie(res, secure);
+        return res;
+      }
+
+      const { token, expiresAt } = await issueSessionRecord(user.id);
+      const response = NextResponse.redirect(new URL(stored.next, origin));
+      response.cookies.set(SESSION_COOKIE, token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure,
+        path: "/",
+        expires: expiresAt,
+      });
+      clearOAuthCookie(response, secure);
+      return response;
+    } catch {
+      const res = NextResponse.redirect(buildAuthErrorRedirect(origin, stored.mode, "oauth_failed", stored.next));
+      clearOAuthCookie(res, secure);
+      return res;
+    }
+  }
+
+  const res = NextResponse.redirect(buildAuthErrorRedirect(origin, authMode, "not_configured", next));
+  clearOAuthCookie(res, secure);
+  return res;
 }

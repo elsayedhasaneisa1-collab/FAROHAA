@@ -1,36 +1,50 @@
-// Server-only Supabase clients. Keys are read from environment variables and are
-// never exposed to the browser: this module must only be imported by server code
-// (server actions / route handlers).
-
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getSupabasePublicConfig, getSupabaseServiceRoleKey } from "./config";
 
-const url = process.env.SUPABASE_URL?.trim();
-const anonKey = process.env.SUPABASE_ANON_KEY?.trim();
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+/**
+ * Server-side Supabase client bound to the caller's cookies (respects RLS & Supabase Auth).
+ * Returns null when Supabase environment variables are not configured.
+ */
+export async function createSupabaseServerClient(): Promise<SupabaseClient | null> {
+  const config = getSupabasePublicConfig();
+  if (!config) return null;
 
-const AUTH_OPTIONS = {
-  persistSession: false,
-  autoRefreshToken: false,
-  detectSessionInUrl: false,
-} as const;
+  const cookieStore = await cookies();
 
-/** Supabase Auth is opt-in: the existing email/password login stays active unless this is true. */
-export function isSupabaseAuthEnabled(): boolean {
-  return process.env.SUPABASE_AUTH_ENABLED === "true" && !!url && !!anonKey && !!serviceRoleKey;
+  return createServerClient(config.url, config.anonKey, {
+    cookies: {
+      getAll() {
+        return cookieStore.getAll();
+      },
+      setAll(cookiesToSet) {
+        try {
+          for (const { name, value, options } of cookiesToSet) {
+            cookieStore.set(name, value, options);
+          }
+        } catch {
+          // Called inside a Server Component where cookies cannot be mutated.
+          // src/proxy.ts refreshes expired auth cookies on incoming requests.
+        }
+      },
+    },
+  });
 }
 
-/** Public (anon / publishable) key client — used only for end-user sign-in. */
-export function getSupabaseAuthClient(): SupabaseClient | null {
-  if (!url || !anonKey) return null;
-  return createClient(url, anonKey, { auth: AUTH_OPTIONS });
-}
+/**
+ * Server-only privileged Supabase client using SUPABASE_SERVICE_ROLE_KEY.
+ * Bypasses RLS — use strictly in trusted server handlers after explicit authorization checks.
+ */
+export function createSupabaseAdminClient(): SupabaseClient | null {
+  const config = getSupabasePublicConfig();
+  const serviceKey = getSupabaseServiceRoleKey();
+  if (!config || !serviceKey) return null;
 
-/** Service-role client — server-only, bypasses RLS. Used for admin user creation. */
-export function getSupabaseAdminClient(): SupabaseClient | null {
-  if (!url || !serviceRoleKey) return null;
-  return createClient(url, serviceRoleKey, { auth: AUTH_OPTIONS });
-}
-
-export function isSupabaseConfigured(): boolean {
-  return !!url && !!anonKey;
+  return createClient(config.url, serviceKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
 }

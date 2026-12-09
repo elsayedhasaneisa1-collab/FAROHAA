@@ -105,7 +105,15 @@ export function Photo({
     return (
       <div className={`overflow-hidden ${className}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} className={`h-full w-full object-cover ${imgClassName}`} />
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          className={`h-full w-full object-cover ${imgClassName}`}
+        />
       </div>
     );
   }
@@ -116,22 +124,39 @@ export function Photo({
   );
 }
 
+const ALLOWED_CLIENT_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/avif"]);
+const MAX_CLIENT_BYTES = 10 * 1024 * 1024;
+
+export type UploadPurpose =
+  | "gift_photo"
+  | "memory_photo"
+  | "customization_photo"
+  | "template_cover"
+  | "library_asset"
+  | "avatar";
+
 export function UploadImage({
   onUploaded,
   label = "رفع صورة",
   compact = false,
+  purpose = "gift_photo",
 }: {
   onUploaded: (url: string) => void;
   label?: string;
   compact?: boolean;
+  purpose?: UploadPurpose;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("صورة فقط");
+    if (file.type && !ALLOWED_CLIENT_TYPES.has(file.type.toLowerCase())) {
+      setError("JPG / PNG / WebP / GIF فقط");
+      return;
+    }
+    if (file.size > MAX_CLIENT_BYTES) {
+      setError("أقصى حجم 10MB");
       return;
     }
     setBusy(true);
@@ -139,8 +164,9 @@ export function UploadImage({
     try {
       const form = new FormData();
       form.append("file", file);
+      form.append("purpose", purpose);
       const res = await fetch("/api/upload", { method: "POST", body: form });
-      const data = (await res.json()) as { ok?: boolean; url?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string };
       if (!res.ok || !data.url) throw new Error(data.error || "فشل الرفع");
       onUploaded(data.url);
     } catch (e) {
@@ -151,12 +177,24 @@ export function UploadImage({
   }
 
   return (
-    <label className={`btn btn-white btn-sm cursor-pointer ${compact ? "px-3" : ""}`}>
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-      {busy ? "جاري الرفع..." : label}
-      <input type="file" accept="image/*" className="hidden" onChange={(e) => void handleFile(e.target.files?.[0])} />
-      {error ? <span className="text-[11px] font-bold text-flame">{error}</span> : null}
-    </label>
+    <div className="inline-flex max-w-full flex-col items-start gap-1.5">
+      <label className={`btn btn-white btn-sm cursor-pointer ${compact ? "px-3" : ""}`}>
+        {busy ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <Upload className="size-4 shrink-0" />}
+        {busy ? "جاري الرفع..." : label}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+          disabled={busy}
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            void handleFile(file);
+          }}
+        />
+      </label>
+      {error ? <p role="alert" className="max-w-full whitespace-normal break-words text-xs font-bold leading-5 text-flame">{error}</p> : null}
+    </div>
   );
 }
 

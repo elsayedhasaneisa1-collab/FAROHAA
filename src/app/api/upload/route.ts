@@ -1,123 +1,114 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { mediaAssets } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import {
-  ALLOWED_IMAGE_TYPES,
-  MAX_IMAGE_BYTES,
-  MediaUploadError,
-  getImageProvider,
-  sha256Hex,
-  shouldFallbackToLocal,
-  storeLocally,
-  uploadToCatbox,
-  type AllowedImageType,
-  type ImageProvider,
-} from "@/lib/media-storage";
+import { CatboxUploadError, deleteUserMediaAsset, uploadAndRecordImage } from "@/lib/catbox";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_LIMIT = 30; // uploads per user per window (respects the image host's limits)
+/** Lists ONLY the currently authenticated user's active uploaded images. */
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "سجّل دخول الأول." }, { status: 401 });
+  }
 
-function fail(error: string, status: number) {
-  return NextResponse.json({ ok: false, error }, { status });
+  const items = await db
+    .select({
+      id: mediaAssets.id,
+      url: mediaAssets.url,
+      provider: mediaAssets.provider,
+      mimeType: mediaAssets.mimeType,
+      sizeBytes: mediaAssets.sizeBytes,
+      purpose: mediaAssets.purpose,
+      giftId: mediaAssets.giftId,
+      libraryId: mediaAssets.libraryId,
+      createdAt: mediaAssets.createdAt,
+    })
+    .from(mediaAssets)
+    .where(and(eq(mediaAssets.userId, user.id), eq(mediaAssets.status, "active")))
+    .orderBy(desc(mediaAssets.createdAt))
+    .limit(100);
+
+  return NextResponse.json({ ok: true, items });
 }
 
-// Image upload for gifts / memories / customization. The file goes to the configured
-// image provider (Catbox by default) and the resulting URL is stored in the database.
+/**
+ * Server-side unified image upload endpoint backed by Catbox API.
+ * Validates file type/signature/size, deduplicates via SHA-256, and records the
+ * resulting URL in PostgreSQL/Supabase (public.media_assets).
+ */
 export async function POST(request: Request) {
   const user = await getCurrentUser();
-  if (!user) return fail("سجّل دخول الأول.", 401);
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "سجّل دخول الأول." }, { status: 401 });
+  }
 
   let form: FormData;
   try {
     form = await request.formData();
   } catch {
-    return fail("طلب غير صالح.", 400);
+    return NextResponse.json({ ok: false, error: "طلب غير صالح." }, { status: 400 });
   }
 
   const file = form.get("file");
-  if (!(file instanceof File)) return fail("اختار صورة.", 400);
-  if (!(ALLOWED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
-    return fail("نوع الصورة غير مدعوم. المسموح: JPG, PNG, WEBP, GIF, AVIF.", 400);
-  }
-  if (file.size <= 0) return fail("الصورة فاضية.", 400);
-  if (file.size > MAX_IMAGE_BYTES) {
-    return fail(`الصورة أكبر من ${Math.round(MAX_IMAGE_BYTES / (1024 * 1024))} ميجا.`, 413);
+  if (!(file instanceof File)) {
+    return NextResponse.json({ ok: false, error: "اختار صورة." }, { status: 400 });
   }
 
-  const buffer = await file.arrayBuffer();
-  const sha256 = sha256Hex(buffer);
+  const purpose = form.get("purpose");
+  const giftId = typeof form.get("giftId") === "string" ? String(form.get("giftId")) : null;
+  const libraryId = typeof form.get("libraryId") === "string" ? String(form.get("libraryId")) : null;
 
   try {
-    // 1) Do not upload the same image again: reuse the stored URL for identical content.
-    const [existing] = await db
-      .select({ url: mediaAssets.url, provider: mediaAssets.provider })
-      .from(mediaAssets)
-      .where(eq(mediaAssets.sha256, sha256))
-      .limit(1);
-    if (existing) {
-      return NextResponse.json({ ok: true, url: existing.url, provider: existing.provider, deduplicated: true });
-    }
+    const result = await uploadAndRecordImage({
+      userId: user.id,
+      file,
+      purpose,
+      giftId,
+      libraryId,
+    });
 
-    // 2) Per-user rate limit.
-    const [{ value }] = await db
-      .select({ value: count() })
-      .from(mediaAssets)
-      .where(and(eq(mediaAssets.ownerId, user.id), gte(mediaAssets.createdAt, new Date(Date.now() - RATE_WINDOW_MS))));
-    if (value >= RATE_LIMIT) {
-      return fail("رفعت صور كتير في وقت قصير. استنى شوية وجرّب تاني.", 429);
-    }
-  } catch {
-    return fail("تعذّر الوصول لقاعدة البيانات. تأكد من تنفيذ ملف supabase/schema.sql.", 500);
-  }
-
-  // 3) Upload to the image provider.
-  const input = {
-    buffer,
-    filename: file.name.replace(/[^\w.\-]+/g, "_").slice(0, 80) || "image",
-    mime: file.type as AllowedImageType,
-  };
-  const provider: ImageProvider = getImageProvider();
-  let url: string;
-  let usedProvider: ImageProvider = provider;
-  try {
-    url = provider === "catbox" ? await uploadToCatbox(input) : await storeLocally(input);
+    return NextResponse.json({
+      ok: true,
+      id: result.id,
+      url: result.url,
+      provider: result.provider,
+      mimeType: result.mimeType,
+      sizeBytes: result.sizeBytes,
+      purpose: result.purpose,
+      deduplicated: result.deduplicated,
+    });
   } catch (error) {
-    if (provider === "catbox" && shouldFallbackToLocal()) {
-      try {
-        url = await storeLocally(input);
-        usedProvider = "local";
-      } catch {
-        return fail("تعذّر حفظ الصورة. جرّب تاني.", 500);
-      }
-    } else if (error instanceof MediaUploadError) {
-      return fail(error.message, error.status);
-    } else {
-      return fail("فشل رفع الصورة. جرّب تاني.", 502);
+    if (error instanceof CatboxUploadError) {
+      return NextResponse.json({ ok: false, error: error.message, code: error.code }, { status: error.status });
     }
+    return NextResponse.json(
+      { ok: false, error: "حدث خطأ غير متوقع أثناء رفع الصورة. حاول مرة أخرى.", code: "UPLOAD_ERROR" },
+      { status: 500 },
+    );
+  }
+}
+
+/** Soft-deletes an image owned by the authenticated user (and deletes from Catbox if userhash is set and unreferenced). */
+export async function DELETE(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "سجّل دخول الأول." }, { status: 401 });
   }
 
-  // 4) Persist the resulting URL (ignore a concurrent insert of the same content).
-  try {
-    await db
-      .insert(mediaAssets)
-      .values({
-        ownerId: user.id,
-        sha256,
-        url,
-        provider: usedProvider,
-        mimeType: file.type,
-        sizeBytes: file.size,
-        originalName: file.name.slice(0, 120),
-      })
-      .onConflictDoNothing({ target: mediaAssets.sha256 });
-    const [row] = await db.select({ url: mediaAssets.url }).from(mediaAssets).where(eq(mediaAssets.sha256, sha256)).limit(1);
-    return NextResponse.json({ ok: true, url: row?.url ?? url, provider: usedProvider, deduplicated: false });
-  } catch {
-    return fail("تم رفع الصورة لكن تعذّر حفظ رابطها في قاعدة البيانات. جرّب تاني.", 500);
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id")?.trim() ?? "";
+  if (!id) {
+    return NextResponse.json({ ok: false, error: "معرّف الصورة مطلوب." }, { status: 400 });
   }
+
+  const result = await deleteUserMediaAsset(user.id, id);
+  if (!result.ok) {
+    return NextResponse.json({ ok: false, error: "الصورة غير موجودة." }, { status: 404 });
+  }
+
+  return NextResponse.json({ ok: true, remoteDeleted: result.remoteDeleted });
 }

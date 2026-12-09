@@ -34,14 +34,14 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <SiteHeader />
 
-      <main>
+      <main className="w-full overflow-x-clip">
         <section className="relative overflow-hidden border-b-2 border-ink">
-          <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-20 pt-12 lg:grid-cols-12 lg:gap-4 lg:pb-28 lg:pt-20">
-            <div className="relative z-10 lg:col-span-6">
-              <div className="rise-in"><Chip tone="lime"><span className="size-2 animate-pulse rounded-full bg-flame" /> المفاجآت الحلوة مش لازم تبقى غالية</Chip></div>
-              <h1 className="rise-in mt-7 font-display text-[clamp(3.2rem,7vw,6.4rem)] leading-[.98] tracking-tight" style={{ animationDelay: "100ms" }}>
+          <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pb-20 pt-12 sm:px-5 lg:grid-cols-12 lg:gap-4 lg:pb-28 lg:pt-20">
+            <div className="relative z-10 min-w-0 lg:col-span-6">
+              <div className="rise-in"><Chip tone="lime"><span className="size-2 shrink-0 animate-pulse rounded-full bg-flame" /> المفاجآت الحلوة مش لازم تبقى غالية</Chip></div>
+              <h1 className="rise-in mt-7 font-display text-[clamp(2.6rem,7vw,6.4rem)] leading-[1.02] tracking-tight sm:leading-[.98]" style={{ animationDelay: "100ms" }}>
                 هدية كبيرة.<br />
-                <span className="inline-block -rotate-2 rounded-2xl border-2 border-ink bg-flame px-3 pb-1 shadow-hard transition duration-300 hover:rotate-1">بس بسعر صغير.</span>
+                <span className="inline-block max-w-full -rotate-2 rounded-2xl border-2 border-ink bg-flame px-3 pb-1 shadow-hard transition duration-300 hover:rotate-1">بس بسعر صغير.</span>
               </h1>
               <p className="rise-in mt-8 flex flex-wrap items-center gap-2 font-display text-[clamp(1.6rem,3vw,2.3rem)]" style={{ animationDelay: "200ms" }}>
                 فرّح
@@ -86,10 +86,10 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <div className="overflow-hidden border-b-2 border-ink bg-lime py-4">
+        <div dir="ltr" className="w-full overflow-hidden border-b-2 border-ink bg-lime py-4">
           <div className="flex w-max animate-marquee gap-9 whitespace-nowrap font-display text-xl">
             {Array.from({ length: 4 }, (_, i) => (
-              <span key={i} className="flex items-center gap-9">
+              <span key={i} dir="rtl" className="flex items-center gap-9">
                 مش لازم مناسبة عشان تفرّح حد <span className="text-flame">✳</span> هدية بميعاد وعدّاد تنازلي <span className="text-flame">✳</span> كونفيتي وقلوب ونجوم <span className="text-flame">✳</span> ثبّتها كتطبيق على موبايلك <span className="text-flame">✳</span>
               </span>
             ))}
@@ -99,30 +99,30 @@ export default async function HomePage() {
         <Features />
         <HowItWorks />
 
-        <section className="border-y-2 border-ink bg-ink py-20 text-paper">
-          <div className="mx-auto grid max-w-7xl items-center gap-9 px-5 md:grid-cols-2">
-            <Reveal>
+        <section className="overflow-x-clip border-y-2 border-ink bg-ink py-20 text-paper">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-9 px-4 sm:px-5 md:grid-cols-2">
+            <Reveal className="min-w-0">
               <span className="chip bg-lime">السعر الحقيقي</span>
               <h2 className="mt-5 font-display text-[clamp(2.5rem,5vw,4rem)] leading-[1.1]">الفرحة ما ينفعش يبقى ليها حد أدنى.</h2>
               <p className="mt-4 max-w-lg text-lg leading-8 text-paper/75">كل أدوات الإنشاء، والتأثيرات، والجدولة، والردود متاحة مجاناً. ولو هتضيف رابط لمحتوى مدفوع، المحتوى ده بتوفّره أنت بنفسك.</p>
               <Link href="/dashboard/new" className="btn btn-lime mt-7">جرّب دلوقتي مجاناً <ArrowLeft className="size-4" /></Link>
             </Reveal>
-            <Reveal delay={150}>
-              <div className="card mx-auto w-full max-w-md -rotate-2 bg-lime p-8 text-ink transition duration-500 hover:rotate-0 sm:p-10">
+            <Reveal className="min-w-0 px-1" delay={150}>
+              <div className="card mx-auto w-full max-w-md -rotate-1 bg-lime p-6 text-ink transition duration-500 hover:rotate-0 sm:-rotate-2 sm:p-10">
                 <span className="chip bg-white">الخطة الحالية</span>
                 <h3 className="mt-5 font-display text-4xl">قلب مفتوح</h3>
                 <p className="mt-3 flex items-end gap-2"><span className="font-display text-8xl leading-none">0</span><span className="pb-2 font-display text-3xl">جنيه</span></p>
                 <p className="text-sm font-bold">للأبد. من غير كارت بنكي.</p>
                 <div className="my-6 h-[2px] bg-ink" />
                 {["هدايا رقمية غير محدودة", "تأثيرات الفتح كلها", "جدولة بعدّاد تنازلي", "ردود فعل المستلمين", "تثبيت كتطبيق على الموبايل"].map((item) => (
-                  <p key={item} className="mb-3 flex items-center gap-3 font-semibold"><Check className="size-5" />{item}</p>
+                  <p key={item} className="mb-3 flex items-center gap-3 font-semibold"><Check className="size-5 shrink-0" />{item}</p>
                 ))}
               </div>
             </Reveal>
           </div>
         </section>
 
-        <section id="faq" className="mx-auto max-w-3xl scroll-mt-24 px-5 py-20 lg:py-24">
+        <section id="faq" className="mx-auto max-w-3xl scroll-mt-24 overflow-x-clip px-4 py-20 sm:px-5 lg:py-24">
           <Reveal className="text-center">
             <Chip tone="lilac">من حقك تسأل</Chip>
             <h2 className="mt-5 font-display text-[clamp(2.5rem,5vw,3.8rem)]">أسئلة قبل أول فرحة؟</h2>
@@ -132,9 +132,9 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-7xl px-5 pb-20">
+        <section className="mx-auto max-w-7xl overflow-x-clip px-4 pb-20 sm:px-5">
           <Reveal>
-            <div className="relative overflow-hidden rounded-[2.5rem] border-2 border-ink bg-flame p-8 shadow-hard-lg sm:p-14">
+            <div className="relative overflow-hidden rounded-[2.5rem] border-2 border-ink bg-flame p-6 shadow-hard-lg sm:p-14">
               <div className="float-soft absolute -end-16 -top-20 size-72 rounded-full border-2 border-ink bg-lime" />
               <div className="absolute -start-12 -bottom-14 size-48 rounded-full border-2 border-ink bg-lilac" />
               <div className="relative max-w-2xl">

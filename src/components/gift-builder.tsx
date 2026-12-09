@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, CalendarClock, Check, Expand, ExternalLink, Link2, Share2, Sparkles, WandSparkles, X } from "lucide-react";
-import { createGiftAction } from "@/app/gift-actions";
+import { createGiftAction, updateGiftAction } from "@/app/gift-actions";
 import { CopyButton } from "@/components/copy-button";
 import { Burst } from "@/components/motion";
 import { InstallButton } from "@/components/pwa";
@@ -14,12 +14,13 @@ import { TemplateEditor } from "@/components/templates/editors";
 import { TemplateRuntime } from "@/components/templates/registry";
 import { playSound } from "@/lib/sound";
 import { GIFT_EFFECTS, MESSAGE_IDEAS, OCCASIONS } from "@/lib/gifts";
-import { TEMPLATES, defaultConfig, type GiftConfig, type GiftTemplate } from "@/lib/templates";
+import { TEMPLATES, defaultConfig, getTemplate, type GiftConfig, type GiftTemplate } from "@/lib/templates";
 
 const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short" });
 const PREVIEW_FALLBACK = "دي رسالة تجريبية من فرحة ديجيتال — اكتب رسالتك في الاستوديو وهتظهر مكانها في تجربة الهدية.";
 
 const MESSAGE_META: Record<string, { label: string; placeholder: string }> = {
+  christmas: { label: "رسالة الهدية — بعد فتح الصندوق *", placeholder: "حبيت أخبّيلك الفرحة دي تحت الشجرة. كل كريسماس وإنت أحلى حاجة في أيامي…" },
   birthday: { label: "نص التهنئة الأساسي *", placeholder: "كل سنة وأنت طيب... (يظهر داخل تجربة عيد الميلاد)" },
   letter: { label: "نص الرسالة *", placeholder: "اكتب رسالتك وهتتكشف تدريجيًا جوه الظرف..." },
   memories: { label: "الرسالة الختامية *", placeholder: "كلمة في نهاية رحلة الذكريات..." },
@@ -36,29 +37,52 @@ function StepTitle({ n, tone, children }: { n: number; tone: string; children: R
   );
 }
 
+export type EditableGift = {
+  id: string;
+  token: string;
+  template: string;
+  config: GiftConfig;
+  recipientName: string;
+  senderName: string;
+  occasion: string;
+  message: string;
+  surpriseUrl: string;
+  effect: string;
+  unlockAt: string;
+};
+
 export function GiftBuilder({
   sender,
   origin,
-  templates = TEMPLATES,
+  templates,
+  initialGift,
 }: {
   sender: string;
   origin: string;
-  /** Catalog from the database (falls back to the built-in list). */
   templates?: GiftTemplate[];
+  initialGift?: EditableGift;
 }) {
   const router = useRouter();
-  const [templateId, setTemplateId] = useState<string>("birthday");
-  const template = templates.find((t) => t.id === templateId) ?? templates[0];
+  const availableCatalog = templates && templates.length > 0 ? templates : TEMPLATES;
+  const catalog = initialGift && !availableCatalog.some((item) => item.id === initialGift.template)
+    ? [...availableCatalog, getTemplate(initialGift.template)]
+    : availableCatalog;
+  const startTemplate =
+    (initialGift ? catalog.find((t) => t.id === initialGift.template) : undefined) ?? catalog[0];
+  const [templateId, setTemplateId] = useState<GiftTemplate["id"]>(startTemplate.id);
+  const template = catalog.find((t) => t.id === templateId) ?? catalog[0];
 
-  const [config, setConfig] = useState<GiftConfig>(() => defaultConfig("birthday"));
-  const [recipientName, setRecipientName] = useState("");
-  const [senderName, setSenderName] = useState(sender);
-  const [occasion, setOccasion] = useState<string>(template.occasion);
-  const [message, setMessage] = useState("");
-  const [surpriseUrl, setSurpriseUrl] = useState("");
-  const [effect, setEffect] = useState<string>(template.effect);
-  const [scheduled, setScheduled] = useState(false);
-  const [unlockAt, setUnlockAt] = useState("");
+  const [config, setConfig] = useState<GiftConfig>(() =>
+    initialGift ? { ...defaultConfig(startTemplate.id), ...initialGift.config } : defaultConfig(startTemplate.id),
+  );
+  const [recipientName, setRecipientName] = useState(initialGift?.recipientName ?? "");
+  const [senderName, setSenderName] = useState(initialGift?.senderName ?? sender);
+  const [occasion, setOccasion] = useState<string>(initialGift?.occasion ?? template.occasion);
+  const [message, setMessage] = useState(initialGift?.message ?? "");
+  const [surpriseUrl, setSurpriseUrl] = useState(initialGift?.surpriseUrl ?? "");
+  const [effect, setEffect] = useState<string>(initialGift?.effect ?? template.effect);
+  const [scheduled, setScheduled] = useState(Boolean(initialGift?.unlockAt));
+  const [unlockAt, setUnlockAt] = useState(initialGift?.unlockAt ?? "");
   const [ideaIndex, setIdeaIndex] = useState(0);
   const [previewFire, setPreviewFire] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -72,8 +96,8 @@ export function GiftBuilder({
   const unlockLabel = unlockAt ? dateFormat.format(new Date(unlockAt)) : "";
   const messageMeta = MESSAGE_META[templateId] ?? MESSAGE_META.birthday;
 
-  function selectTemplate(id: string) {
-    const next = templates.find((t) => t.id === id) ?? templates[0];
+  function selectTemplate(id: GiftTemplate["id"]) {
+    const next = catalog.find((t) => t.id === id) ?? catalog[0];
     setTemplateId(id);
     setOccasion(next.occasion);
     setEffect(next.effect);
@@ -132,18 +156,21 @@ export function GiftBuilder({
       fail("اختار التاريخ والوقت من التقويم أو اقفل خيار الميعاد.");
       return;
     }
+    const payload = {
+      template: templateId,
+      config,
+      recipientName,
+      senderName,
+      occasion,
+      message,
+      surpriseUrl,
+      effect,
+      unlockAt: scheduled ? unlockAt : "",
+    };
     startTransition(async () => {
-      const result = await createGiftAction({
-        template: templateId,
-        config,
-        recipientName,
-        senderName,
-        occasion,
-        message,
-        surpriseUrl,
-        effect,
-        unlockAt: scheduled ? unlockAt : "",
-      });
+      const result = initialGift
+        ? await updateGiftAction(initialGift.id, { ...payload, status: "published" })
+        : await createGiftAction(payload);
       if (!result.ok) {
         fail(result.error);
         return;
@@ -207,15 +234,15 @@ export function GiftBuilder({
   return (
     <div className="space-y-8">
       <header>
-        <Chip tone="peach"><Sparkles className="size-3.5" /> استوديو الهدايا · ٥ قوالب إبداعية مجانية</Chip>
-        <h1 className="mt-4 font-display text-[clamp(2.5rem,5vw,4rem)] leading-tight">اختار قالب، واصنع تجربة.</h1>
-        <p className="mt-2 text-lg text-ink-soft">خمسة قوالب كاملة بمشاهد تفاعلية ورفع صور وتخصيص لكل تفصيلة — كلها مجانية.</p>
+        <Chip tone="peach"><Sparkles className="size-3.5" /> استوديو الهدايا · Christmas Magic 🎄</Chip>
+        <h1 className="mt-4 font-display text-[clamp(2.5rem,5vw,4rem)] leading-tight">اصنع ليلة كريسماس سحرية.</h1>
+        <p className="mt-2 text-lg text-ink-soft">رسالة سانتا، صورك، مفاجأة تحت الشجرة، وأمنية للسنة الجديدة. كل التفاصيل على ذوقك، مجاناً.</p>
       </header>
 
       {/* Template gallery */}
       <section>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-          {templates.map((item) => {
+        <div className={catalog.length === 1 ? "grid grid-cols-1 gap-3" : "grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5"}>
+          {catalog.map((item) => {
             const selected = item.id === templateId;
             return (
               <button
@@ -223,7 +250,7 @@ export function GiftBuilder({
                 type="button"
                 onClick={() => selectTemplate(item.id)}
                 aria-pressed={selected}
-                className={`group relative flex min-h-[172px] flex-col overflow-hidden rounded-3xl border-2 border-ink p-4 text-start transition duration-200 ${
+                className={`group relative flex min-h-[172px] min-w-0 flex-col overflow-hidden rounded-3xl border-2 border-ink p-3.5 text-start transition duration-200 sm:p-4 ${
                   selected ? "-translate-y-1 shadow-hard" : "bg-white hover:-translate-y-1 hover:shadow-hard-sm"
                 }`}
                 style={selected ? { background: item.pageBg } : undefined}
@@ -234,7 +261,7 @@ export function GiftBuilder({
                     <span className="grid size-7 place-items-center rounded-full border-2 border-ink bg-ink text-paper"><Check className="size-4" /></span>
                   ) : null}
                 </div>
-                <p className="mt-3 font-display text-xl leading-tight">{item.name}</p>
+                <p className="mt-3 font-display text-2xl leading-tight">{item.name}</p>
                 <p className="mt-1 text-[11px] font-bold leading-5 text-ink-soft">{item.tagline}</p>
               </button>
             );
@@ -247,8 +274,8 @@ export function GiftBuilder({
         </div>
       </section>
 
-      <div className="grid items-start gap-8 xl:grid-cols-[1fr_430px]">
-        <form onSubmit={submit} className="card space-y-7 p-6 sm:p-8">
+      <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_430px]">
+        <form onSubmit={submit} className="card min-w-0 space-y-7 p-5 sm:p-8">
           <div>
             <div className="flex items-center justify-between text-sm font-bold">
               <span>جاهزية الهدية</span>
@@ -350,38 +377,30 @@ export function GiftBuilder({
           </div>
 
           {error ? <p role="alert" className="rise-in rounded-2xl border-2 border-ink bg-flame/25 p-3 text-sm font-bold">{error}</p> : null}
-          {/* .btn never wraps, so the long label would overflow the screen on phones: short label under sm. */}
           <button disabled={pending} type="submit" data-sound="send" className="btn btn-flame btn-lg w-full">
-            {pending ? (
-              "بنغلّف الهدية..."
-            ) : (
-              <>
-                <span className="sm:hidden">اصنع الهدية مجاناً</span>
-                <span className="hidden sm:inline">اصنع هدية {template.name} مجاناً</span>
-              </>
-            )}
+            {pending ? "بنغلّف الهدية..." : `اصنع هدية ${template.name} مجاناً`}
             <ArrowLeft className="size-5" />
           </button>
           <p className="text-center text-xs font-bold text-muted">مجانية تماماً · من غير كارت بنكي · جاهزة فوراً</p>
         </form>
 
-        <div className="xl:sticky xl:top-7">
-          <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="min-w-0 xl:sticky xl:top-7">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <p className="flex items-center gap-2 font-bold">
-              <span className="size-2.5 animate-pulse rounded-full bg-flame" /> معاينة كاملة وتفاعلية
+              <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-flame" /> معاينة كاملة وتفاعلية
             </p>
-            <button type="button" onClick={() => setPreviewOpen(true)} className="btn btn-white btn-sm">
+            <button type="button" onClick={() => setPreviewOpen(true)} className="btn btn-white btn-sm shrink-0">
               <Expand className="size-4" /> ملء الشاشة
             </button>
           </div>
           <div className="card overflow-hidden">
             <div className="flex items-center gap-2 border-b-2 border-ink bg-paper-2 px-4 py-3">
-              <span className="size-3 rounded-full border border-ink bg-flame" />
-              <span className="size-3 rounded-full border border-ink bg-lime" />
-              <span className="size-3 rounded-full border border-ink bg-white" />
-              <span className="ms-auto truncate text-xs font-bold text-muted">تجربة قالب {template.name}</span>
+              <span className="size-3 shrink-0 rounded-full border border-ink bg-flame" />
+              <span className="size-3 shrink-0 rounded-full border border-ink bg-lime" />
+              <span className="size-3 shrink-0 rounded-full border border-ink bg-white" />
+              <span className="ms-auto min-w-0 truncate text-xs font-bold text-muted">تجربة قالب {template.name}</span>
             </div>
-            <div className="h-[680px] overflow-y-auto overscroll-contain bg-paper p-3">
+            <div className="relative h-[680px] overflow-x-hidden overflow-y-auto overscroll-contain bg-paper p-3">
               <Burst fire={previewFire} effect={effect} count={18} spread={0.5} />
               {runtimePreview}
             </div>
@@ -391,7 +410,7 @@ export function GiftBuilder({
       </div>
 
       {previewOpen ? (
-        <div className="fixed inset-0 z-[95] overflow-y-auto bg-ink/60 p-3 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label="معاينة القالب بملء الشاشة">
+        <div className="fixed inset-0 z-[95] overflow-x-hidden overflow-y-auto overscroll-contain bg-ink/60 p-3 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label="معاينة القالب بملء الشاشة">
           <div className="mx-auto max-w-2xl">
             <div className="mb-3 flex justify-end">
               <button type="button" onClick={() => setPreviewOpen(false)} aria-label="إغلاق المعاينة" className="btn btn-white btn-sm">

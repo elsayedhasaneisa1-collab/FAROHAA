@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { gifts } from "@/db/schema";
+import { getPublishedGiftByToken } from "@/lib/queries";
 import { getTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
@@ -9,13 +7,7 @@ export const dynamic = "force-dynamic";
 // Each gift gets its own installable identity: an icon on the recipient's home screen that opens the gift.
 export async function GET(_request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return new NextResponse("Not found", { status: 404 });
-
-  const [gift] = await db
-    .select({ recipientName: gifts.recipientName, senderName: gifts.senderName, template: gifts.template })
-    .from(gifts)
-    .where(eq(gifts.token, token))
-    .limit(1);
+  const gift = await getPublishedGiftByToken(token);
   if (!gift) return new NextResponse("Not found", { status: 404 });
 
   const theme = getTemplate(gift.template);

@@ -2,7 +2,7 @@
 
 import type { Dispatch, SetStateAction } from "react";
 import { ImagePlus, ListChecks, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { UploadImage } from "./shared";
+import { UploadImage, type UploadPurpose } from "./shared";
 import { DEFAULT_QUIZ, uid, type GiftConfig, type MemoryItem, type QuizQuestion, type TemplatePhoto } from "@/lib/templates";
 
 type SetConfig = Dispatch<SetStateAction<GiftConfig>>;
@@ -11,19 +11,19 @@ function Label({ children }: { children: React.ReactNode }) {
   return <p className="label mt-4">{children}</p>;
 }
 
-function MediaField({ value, onChange }: { value?: string; onChange: (url: string) => void }) {
+function MediaField({ value, onChange, purpose = "customization_photo" }: { value?: string; onChange: (url: string) => void; purpose?: UploadPurpose }) {
   return (
     <div className="mt-2 flex items-center gap-3">
       <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-ink bg-paper-2">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={value} alt="" className="h-full w-full object-cover" />
+          <img src={value} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
         ) : (
           <ImagePlus className="size-6 text-muted" />
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <UploadImage compact label={value ? "غيّر الصورة" : "ارفع صورة"} onUploaded={onChange} />
+        <UploadImage compact purpose={purpose} label={value ? "غيّر الصورة" : "ارفع صورة"} onUploaded={onChange} />
         <input
           type="url"
           dir="ltr"
@@ -42,7 +42,7 @@ function MediaField({ value, onChange }: { value?: string; onChange: (url: strin
   );
 }
 
-function PhotoListEditor({ photos, onChange }: { photos: TemplatePhoto[]; onChange: (photos: TemplatePhoto[]) => void }) {
+function PhotoListEditor({ photos, onChange, maxPhotos = 12 }: { photos: TemplatePhoto[]; onChange: (photos: TemplatePhoto[]) => void; maxPhotos?: number }) {
   const list = photos ?? [];
   function patch(id: string, patch: Partial<TemplatePhoto>) {
     onChange(list.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -69,19 +69,20 @@ function PhotoListEditor({ photos, onChange }: { photos: TemplatePhoto[]; onChan
             </button>
           </div>
           <div className="mt-2">
-            <MediaField value={photo.url} onChange={(url) => patch(photo.id, { url })} />
+            <MediaField purpose="gift_photo" value={photo.url} onChange={(url) => patch(photo.id, { url })} />
           </div>
         </div>
       ))}
-      <div className="flex flex-wrap gap-2">
+      {list.length < maxPhotos ? <div className="flex flex-wrap gap-2">
         <UploadImage
+          purpose="gift_photo"
           label="أضف صورة بالرفع"
           onUploaded={(url) => onChange([...list, { id: uid("p"), url, caption: "" }])}
         />
         <button type="button" onClick={() => onChange([...list, { id: uid("p"), url: "", caption: "" }])} className="btn btn-white btn-sm">
           <Plus className="size-4" /> صورة برابط
         </button>
-      </div>
+      </div> : <p className="text-xs font-bold text-muted">أضفت كل الصور المتاحة. يمكنك تغيير صورة أو حذفها.</p>}
     </div>
   );
 }
@@ -109,7 +110,7 @@ function MemoriesEditor({ items, onChange }: { items: MemoryItem[]; onChange: (i
             <input className="field py-2 text-sm" placeholder="العنوان" value={m.title} onChange={(e) => patch(m.id, { title: e.target.value })} />
           </div>
           <textarea className="field mt-2 min-h-20 py-2 text-sm leading-7" placeholder="وصف الذكرى" value={m.description} onChange={(e) => patch(m.id, { description: e.target.value })} />
-          <MediaField value={m.photo} onChange={(url) => patch(m.id, { photo: url })} />
+          <MediaField purpose="memory_photo" value={m.photo} onChange={(url) => patch(m.id, { photo: url })} />
         </div>
       ))}
       <button type="button" onClick={() => onChange([...list, { id: uid("m"), date: "", title: "", description: "", photo: "" }])} className="btn btn-white btn-sm">
@@ -170,6 +171,39 @@ function QuizEditor({ questions, onChange }: { questions: QuizQuestion[]; onChan
 
 export function TemplateEditor({ id, config, setConfig }: { id: string; config: GiftConfig; setConfig: SetConfig }) {
   const set = (patch: Partial<GiftConfig>) => setConfig((c) => ({ ...c, ...patch }));
+
+  if (id === "christmas") {
+    return (
+      <div className="rise-in rounded-3xl border-2 border-dashed border-ink/50 bg-paper/50 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-display text-2xl">سحر الكريسماس 🎄</p>
+          <span className="chip bg-lime">مجاني بالكامل</span>
+        </div>
+        <p className="mt-2 text-xs leading-6 text-ink-soft">أربع لحظات في ليلة واحدة: الشجرة، رسالة سانتا، صندوق الهدية، وأمنية السنة الجديدة.</p>
+
+        <label htmlFor="christmas-message" className="label mt-5">رسالة الكريسماس — داخل ظرف سانتا</label>
+        <textarea id="christmas-message" className="field min-h-32 resize-y leading-8" value={config.christmasMessage ?? ""} maxLength={900} onChange={(e) => set({ christmasMessage: e.target.value })} placeholder="عزيزي… وصلتني رسالة من شخص بيحبك وطلب مني أخبّيلك مفاجأة الليلة…" />
+        <p className="mt-1 text-end text-[11px] font-semibold text-muted">{(config.christmasMessage ?? "").length}/900</p>
+        <p className="mt-1 text-xs leading-6 text-muted">تُكشف تدريجياً بعد فتح الظرف. التوقيع هو اسم المرسل بالأعلى.</p>
+
+        <p className="label mt-5">صورة المستلم أو صورة الهدية (اختياري)</p>
+        <MediaField purpose="gift_photo" value={config.photoUrl} onChange={(url) => set({ photoUrl: url })} />
+        <p className="mt-2 text-xs leading-6 text-muted">ستظهر كصورة مطبوعة بعد فتح الصندوق، ولن تُكشف قبل فتح الهدية.</p>
+
+        <details className="mt-4 rounded-2xl border-2 border-ink/30 bg-white/70 p-3">
+          <summary className="cursor-pointer text-sm font-bold">صور إضافية داخل المفاجأة · حتى 3 صور</summary>
+          <PhotoListEditor maxPhotos={3} photos={config.photos ?? []} onChange={(photos) => set({ photos: photos.slice(0, 3) })} />
+        </details>
+
+        <label htmlFor="christmas-wish" className="label mt-5">أمنية السنة الجديدة</label>
+        <textarea id="christmas-wish" className="field min-h-24 resize-y leading-8" value={config.newYearWish ?? ""} maxLength={400} onChange={(e) => set({ newYearWish: e.target.value })} placeholder="يا رب السنة الجديدة تكون أخفّ على قلبك، وأقرب لأحلامك…" />
+        <p className="mt-1 text-xs leading-6 text-muted">تظهر في المشهد الأخير عندما يلمس المستلم النجمة المضيئة.</p>
+
+        <label htmlFor="christmas-closing" className="label mt-5">كلمة ختامية قصيرة (اختياري)</label>
+        <input id="christmas-closing" className="field" value={config.closing ?? ""} maxLength={180} onChange={(e) => set({ closing: e.target.value })} placeholder="كل كريسماس وإنت بخير. الحلو لسه جاي ♥" />
+      </div>
+    );
+  }
 
   if (id === "birthday") {
     return (

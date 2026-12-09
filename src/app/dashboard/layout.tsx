@@ -14,9 +14,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   if (!user) redirect("/signup?next=/dashboard/new");
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[272px_1fr]">
+    <div className="min-h-screen w-full overflow-x-clip lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
       <DashboardNav userName={user.name} email={user.email} />
-      <main className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+      <main className="min-w-0 overflow-x-clip px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
     </div>
   );
 }

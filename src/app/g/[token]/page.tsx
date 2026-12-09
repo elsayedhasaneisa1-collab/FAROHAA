@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { gifts } from "@/db/schema";
 import { GiftUnwrapper } from "@/components/gift-unwrapper";
 import { isGiftLocked } from "@/lib/gift-rows";
-import { getTemplateById } from "@/lib/template-catalog";
+import { getPublishedGiftByToken } from "@/lib/queries";
+import { getTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
 
@@ -21,16 +19,12 @@ const NEVER_INDEX = {
 };
 const unlockFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
 
-async function findGift(token: string) {
-  if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
-  const [gift] = await db.select().from(gifts).where(eq(gifts.token, token)).limit(1);
-  return gift ?? null;
-}
+const findGift = getPublishedGiftByToken;
 
 export async function generateViewport({ params }: { params: Promise<{ token: string }> }): Promise<Viewport> {
   const { token } = await params;
   const gift = await findGift(token);
-  return { themeColor: gift ? (await getTemplateById(gift.template)).primary : "#F6F1E7" };
+  return { themeColor: gift ? getTemplate(gift.template).primary : "#F6F1E7" };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -43,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   // Titles and descriptions are safe to share publicly: the private message is never included.
   const locked = isGiftLocked(gift);
   const when = gift.unlockAt ? unlockFormat.format(gift.unlockAt) : "";
-  const template = await getTemplateById(gift.template);
+  const template = getTemplate(gift.template);
   const title = locked
     ? `هديتك لسه بتتغلّف يا ${gift.recipientName} ⏳`
     : `${template.emoji} ${template.name} لـ ${gift.recipientName} من ${gift.senderName}`;
@@ -77,16 +71,13 @@ export default async function GiftPage({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const gift = await findGift(token);
   if (!gift) notFound();
-  const template = await getTemplateById(gift.template);
 
   // Only non-secret fields are sent before opening; the message arrives via openGiftAction.
   return (
     <GiftUnwrapper
-      template={template}
       gift={{
         token: gift.token,
         template: gift.template,
-        config: gift.config,
         recipientName: gift.recipientName,
         senderName: gift.senderName,
         occasion: gift.occasion,

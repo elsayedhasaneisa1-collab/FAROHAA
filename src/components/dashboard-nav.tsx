@@ -25,11 +25,10 @@ export function DashboardNav({ userName, email }: { userName: string; email: str
   }
 
   return (
-    <aside className="flex flex-col gap-6 border-b-2 border-ink bg-white p-5 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-e-2">
+    <aside className="flex w-full min-w-0 flex-col gap-5 border-b-2 border-ink bg-white p-4 sm:gap-6 sm:p-5 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-e-2">
       <Link href="/dashboard" className="inline-block"><Logo swing /></Link>
 
-      {/* Phones: three equal columns so the nav never slides sideways; desktop keeps the vertical list. */}
-      <nav className="grid grid-cols-3 gap-2 lg:flex lg:flex-col">
+      <nav className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1 lg:flex-col lg:overflow-visible">
         {NAV.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
@@ -37,7 +36,7 @@ export function DashboardNav({ userName, email }: { userName: string; email: str
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-1 rounded-2xl border-2 px-2 py-2.5 text-center text-xs font-bold transition lg:flex-row lg:gap-3 lg:px-4 lg:py-3 lg:text-base ${
+              className={`flex shrink-0 items-center gap-3 rounded-2xl border-2 px-4 py-3 font-bold transition ${
                 active ? "border-ink bg-lime shadow-hard-sm" : "border-transparent hover:border-ink hover:bg-paper"
               }`}
             >

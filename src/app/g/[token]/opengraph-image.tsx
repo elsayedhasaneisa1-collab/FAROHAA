@@ -1,11 +1,9 @@
 import { ImageResponse } from "next/og";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { gifts } from "@/db/schema";
 import { isGiftLocked } from "@/lib/gift-rows";
 import { OG, loadDataUrl, loadOgFonts, type OgFont } from "@/lib/og-assets";
 import { arabicLine, chip, stickerText } from "@/lib/og-ui";
-import { getTemplateById } from "@/lib/template-catalog";
+import { getPublishedGiftByToken } from "@/lib/queries";
+import { getTemplate } from "@/lib/templates";
 
 // Only public-safe fields are drawn here. The private message is never part of the image.
 export const dynamic = "force-dynamic";
@@ -13,10 +11,10 @@ export const alt = "هدية مخصوصة من فرحة ديجيتال";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
 
 const OG_BACKGROUND: Record<string, string> = {
+  christmas: "#e8eee3",
   birthday: "#FFD1E3",
   letter: "#F1E6FF",
   memories: "#DDF6E7",
@@ -25,18 +23,15 @@ const OG_BACKGROUND: Record<string, string> = {
 };
 
 const HIGHLIGHT: Record<string, string> = {
+  christmas: "سحر الكريسماس",
   birthday: "مفاجأة عيد ميلاد!",
   letter: "رسالة إليك",
-  memories: "ذكرياتنا الحلوة",
+  memories: "ألبوم لحظاتنا!",
   challenge: "تحدي أعز صديق!",
   surprise: "افتح هديتك!",
 };
 
-async function findGift(token: string) {
-  if (!TOKEN_PATTERN.test(token)) return null;
-  const [gift] = await db.select().from(gifts).where(eq(gifts.token, token)).limit(1);
-  return gift ?? null;
-}
+const findGift = getPublishedGiftByToken;
 
 function fallbackImage(fonts: OgFont[]) {
   return new ImageResponse(
@@ -55,7 +50,7 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
   const [fonts, gift] = await Promise.all([loadOgFonts(), findGift(token)]);
   if (!gift) return fallbackImage(fonts);
 
-  const template = await getTemplateById(gift.template);
+  const template = getTemplate(gift.template);
   const locked = isGiftLocked(gift);
   const when = gift.unlockAt ? dateFormat.format(gift.unlockAt).replace(/[‎‏]/g, "") : "";
   const background = OG_BACKGROUND[template.id] ?? OG.lilac;
@@ -63,9 +58,7 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
   const highlightBg = locked ? OG.lime : template.primary;
   // Pre-rasterized template sticker (emoji artwork) avoids a gray fallback box that next/og draws
   // when color emoji are shaped together with the custom Arabic TTF fonts.
-  const badge = await loadDataUrl(`images/badge-${template.id}.png`, "image/png").catch(() =>
-    loadDataUrl("images/badge-surprise.png", "image/png"),
-  );
+  const badge = await loadDataUrl(`images/badge-${template.id}.png`, "image/png");
 
   return new ImageResponse(
     (
@@ -105,8 +98,7 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
 
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             {arabicLine(`يا ${gift.recipientName}،`, { fontFamily: "Readex Pro", fontWeight: 700, fontSize: gift.recipientName.length > 9 ? 68 : 82, lineHeight: 1.18 })}
-            {/* Dynamic text uses Readex Pro: Lalezar fails to shape some Arabic words (e.g. "ذكريات"). */}
-            <div style={{ display: "flex", marginTop: 26 }}>{stickerText([highlight], highlightBg, 46, { family: "Readex Pro", weight: 700 })}</div>
+            <div style={{ display: "flex", marginTop: 26 }}>{stickerText([highlight], highlightBg, 52)}</div>
             <div style={{ display: "flex", marginTop: 26 }}>
               {arabicLine(`بمناسبة ${gift.occasion}`, { fontFamily: "Readex Pro", fontWeight: 700, fontSize: 30, lineHeight: 1.4, color: OG.inkSoft })}
             </div>

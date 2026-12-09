@@ -27,24 +27,24 @@ export function GiftboxTemplate({ recipient, sender, message, config, extraUrl }
       <Fx fire={fx.fire} effect={fx.effect} count={60} />
 
       {phase < 2 ? (
-        <Scene className="flex min-h-[560px] flex-col items-center justify-center rounded-[2rem] border-2 border-ink bg-gradient-to-b from-[#C9B8FF] via-[#F6F1E7] to-[#FFD1BD] p-7 text-center shadow-hard">
+        <Scene className="flex min-h-[560px] flex-col items-center justify-center overflow-hidden rounded-[2rem] border-2 border-ink bg-gradient-to-b from-[#C9B8FF] via-[#F6F1E7] to-[#FFD1BD] p-6 text-center shadow-hard sm:p-7">
           <p className="chip bg-white"><Gift className="size-4" /> افتح هديتك</p>
           <h2 className="mt-5 font-display text-[clamp(2.4rem,8vw,4.2rem)] leading-[1.04]">
             {phase === 0 ? `هدية مستنياك يا ${recipient || "غالي"}` : "الصندوق بيفتح..."}
           </h2>
 
-          <button type="button" onClick={open} aria-label="افتح الصندوق" className="relative mt-10 block">
-            <div className="relative h-56 w-60 sm:h-64 sm:w-72">
+          <button type="button" onClick={open} aria-label="افتح الصندوق" className="relative mt-10 block max-w-full">
+            <div className="relative h-52 w-56 sm:h-64 sm:w-72">
               {/* box base */}
               <div className="absolute inset-x-0 bottom-0 top-24 rounded-[1.4rem] border-4 border-ink bg-flame shadow-hard" />
-              <div className="absolute bottom-0 top-24 w-[18%] start-1/2 -translate-x-1/2 bg-lime border-x-4 border-ink" />
+              <div className="absolute bottom-0 left-1/2 top-24 w-[18%] -translate-x-1/2 border-x-4 border-ink bg-lime" />
               {/* lid */}
               <div
                 className="absolute inset-x-[-6%] top-16 z-20 h-16 rounded-[1.2rem] border-4 border-ink bg-[#FF7A52] shadow-hard-sm transition-all duration-[1100ms] ease-[cubic-bezier(.2,.9,.3,1.3)]"
                 style={phase === 1 ? { transform: "translateY(-70px) rotate(-14deg)", opacity: 0.95 } : undefined}
               >
-                <div className="absolute inset-y-0 start-1/2 w-[16%] -translate-x-1/2 bg-lime border-x-4 border-ink" />
-                <span className="absolute -top-9 start-1/2 -translate-x-1/2 text-5xl">🎀</span>
+                <div className="absolute inset-y-0 left-1/2 w-[16%] -translate-x-1/2 border-x-4 border-ink bg-lime" />
+                <span className="absolute -top-9 left-1/2 -translate-x-1/2 text-5xl">🎀</span>
               </div>
               {/* glow from inside */}
               <div className={`absolute inset-x-6 top-24 z-10 h-10 rounded-full bg-lime blur-md transition-opacity duration-700 ${phase === 1 ? "opacity-100" : "opacity-0"}`} />

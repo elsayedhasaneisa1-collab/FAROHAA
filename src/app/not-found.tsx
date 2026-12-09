@@ -14,7 +14,7 @@ export default function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto grid min-h-[calc(100vh-70px)] max-w-6xl items-center gap-10 px-5 py-14 lg:grid-cols-2">
+      <main className="mx-auto grid min-h-[calc(100vh-70px)] w-full max-w-6xl items-center gap-10 overflow-x-clip px-5 py-14 lg:grid-cols-2">
         <div className="order-2 lg:order-1">
           <div className="rise-in"><Chip tone="flame"><Compass className="size-4" /> خطأ 404</Chip></div>
           <h1 className="rise-in mt-5 font-display text-[clamp(2.8rem,6vw,5.2rem)] leading-[1.02]" style={{ animationDelay: "90ms" }}>

@@ -22,20 +22,8 @@ export function arabicLine(text: string, style: CSSProperties = {}) {
   );
 }
 
-/**
- * Headline lines on a colored block with the brand's hard shadow. Plain function, not a component.
- * Lalezar only covers the glyph sequences used in the fixed brand copy; pass Readex Pro for
- * dynamic text (it renders every Arabic sequence reliably).
- */
-export function stickerText(
-  lines: string[],
-  background: string,
-  fontSize: number,
-  font: { family: string; weight?: number } = { family: "Lalezar" },
-) {
-  // Never pass `fontWeight: undefined` explicitly — satori throws on it.
-  const textStyle: CSSProperties = { fontFamily: font.family, fontSize, lineHeight: 1.25 };
-  if (font.weight) textStyle.fontWeight = font.weight;
+/** Headline lines on a colored block with the brand's hard shadow. Plain function, not a component. */
+export function stickerText(lines: string[], background: string, fontSize: number) {
   const box: CSSProperties = {
     display: "flex",
     flexDirection: "column",
@@ -43,11 +31,13 @@ export function stickerText(
     padding: "14px 30px 18px",
     borderRadius: 26,
     border: BORDER,
-    ...textStyle,
+    fontFamily: "Lalezar",
+    fontSize,
+    lineHeight: 1.25,
   };
   const content = lines.map((line) => (
     <div key={line} style={{ display: "flex" }}>
-      {arabicLine(line, textStyle)}
+      {arabicLine(line, { fontFamily: "Lalezar", fontSize, lineHeight: 1.25 })}
     </div>
   ));
 

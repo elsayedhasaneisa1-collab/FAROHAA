@@ -9,21 +9,15 @@ export function LetterTemplate({ recipient, sender, message, config, extraUrl }:
   const [step, setStep] = useState(0);
   const [opening, setOpening] = useState(false);
   const paragraphs = (message || "رسالة إليك من القلب").split(/\n+/).filter(Boolean);
-  const [typing, setTyping] = useState({ key: "", count: 0 });
+  const [shown, setShown] = useState(0);
   const fx = useFx("hearts");
-
-  // The number of revealed paragraphs is derived; only the counter lives in state.
-  const typeKey = step === 1 ? `open-${paragraphs.length}` : "idle";
-  if (typing.key !== typeKey) setTyping({ key: typeKey, count: 0 });
-  const shown = typing.count;
 
   useEffect(() => {
     if (step !== 1) return;
-    const id = window.setInterval(() => {
-      setTyping((prev) => (prev.key !== typeKey || prev.count >= paragraphs.length ? prev : { ...prev, count: prev.count + 1 }));
-    }, 850);
+    setShown(0);
+    const id = window.setInterval(() => setShown((s) => (s >= paragraphs.length ? s : s + 1)), 850);
     return () => window.clearInterval(id);
-  }, [step, typeKey, paragraphs.length]);
+  }, [step, paragraphs.length]);
 
   function openEnvelope() {
     if (opening) return;
@@ -91,7 +85,7 @@ export function LetterTemplate({ recipient, sender, message, config, extraUrl }:
                 </p>
               ))}
               {shown < paragraphs.length ? (
-                <button type="button" onClick={() => setTyping({ key: typeKey, count: paragraphs.length })} className="mx-auto block text-sm font-bold text-flame underline underline-offset-4">
+                <button type="button" onClick={() => setShown(paragraphs.length)} className="mx-auto block text-sm font-bold text-flame underline underline-offset-4">
                   أظهر الرسالة كاملة
                 </button>
               ) : null}

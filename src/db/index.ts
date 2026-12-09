@@ -1,23 +1,36 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
+import * as schema from "./schema";
 
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.SUPABASE_DB_URL || process.env.DATABASE_URL;
 
 if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
+  throw new Error("DATABASE_URL (or SUPABASE_DB_URL) is required");
 }
 
-// Supabase (and most managed Postgres) requires TLS. DATABASE_SSL=true matches
-// `sslmode=require` (no certificate verification); DATABASE_SSL=strict verifies the chain.
-const sslMode = (process.env.DATABASE_SSL ?? "").trim().toLowerCase();
-const ssl =
-  sslMode === "true" || sslMode === "require"
-    ? { rejectUnauthorized: false }
-    : sslMode === "strict" || sslMode === "verify-full"
-      ? { rejectUnauthorized: true }
-      : undefined;
+function shouldUseSsl(connectionString: string): boolean {
+  const override = process.env.DATABASE_SSL?.trim().toLowerCase();
+  if (override === "true" || override === "1" || override === "require") return true;
+  if (override === "false" || override === "0" || override === "disable") return false;
+  try {
+    const parsed = new URL(connectionString);
+    const host = parsed.hostname.toLowerCase();
+    const sslMode = parsed.searchParams.get("sslmode")?.toLowerCase();
+    if (sslMode === "disable") return false;
+    if (sslMode === "require" || sslMode === "verify-ca" || sslMode === "verify-full") return true;
+    return host.endsWith(".supabase.co") || host.endsWith(".supabase.com");
+  } catch {
+    return connectionString.includes("supabase.co") || connectionString.includes("supabase.com");
+  }
+}
 
-const poolMax = Math.min(50, Math.max(1, Number(process.env.DATABASE_POOL_MAX ?? 10) || 10));
+export function isSupabaseDatabaseUrl(): boolean {
+  if (!databaseUrl) return false;
+  return databaseUrl.includes("supabase.co") || databaseUrl.includes("supabase.com");
+}
+
+const poolMax = Number(process.env.DB_POOL_MAX);
+const useSsl = shouldUseSsl(databaseUrl);
 
 const globalForDb = globalThis as typeof globalThis & {
   __arenaNextJsPostgresqlPool?: Pool;
@@ -27,14 +40,14 @@ export const pool =
   globalForDb.__arenaNextJsPostgresqlPool ??
   new Pool({
     connectionString: databaseUrl,
-    ssl,
-    max: poolMax,
-    connectionTimeoutMillis: 10_000,
+    max: Number.isInteger(poolMax) && poolMax > 0 ? poolMax : 10,
     idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    ssl: useSsl ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "true" } : undefined,
   });
 
 if (process.env.NODE_ENV !== "production") {
   globalForDb.__arenaNextJsPostgresqlPool = pool;
 }
 
-export const db = drizzle(pool);
+export const db = drizzle(pool, { schema });
