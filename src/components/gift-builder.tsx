@@ -350,8 +350,16 @@ export function GiftBuilder({
           </div>
 
           {error ? <p role="alert" className="rise-in rounded-2xl border-2 border-ink bg-flame/25 p-3 text-sm font-bold">{error}</p> : null}
+          {/* .btn never wraps, so the long label would overflow the screen on phones: short label under sm. */}
           <button disabled={pending} type="submit" data-sound="send" className="btn btn-flame btn-lg w-full">
-            {pending ? "بنغلّف الهدية..." : `اصنع هدية ${template.name} مجاناً`}
+            {pending ? (
+              "بنغلّف الهدية..."
+            ) : (
+              <>
+                <span className="sm:hidden">اصنع الهدية مجاناً</span>
+                <span className="hidden sm:inline">اصنع هدية {template.name} مجاناً</span>
+              </>
+            )}
             <ArrowLeft className="size-5" />
           </button>
           <p className="text-center text-xs font-bold text-muted">مجانية تماماً · من غير كارت بنكي · جاهزة فوراً</p>

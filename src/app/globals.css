@@ -59,6 +59,10 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* Safety net: decorative overflow (e.g. celebration pieces) can never make the page slide
+       sideways on phones. It must be on the root element; clipping `body` alone does not stop
+       the mobile layout viewport from widening. `clip` (not `hidden`) keeps sticky headers working. */
+    overflow-x: clip;
   }
 
   body {
@@ -68,6 +72,9 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    /* Safety net: decorative overflow can never make the page slide sideways on phones.
+       `clip` (not `hidden`) keeps sticky headers working. */
+    overflow-x: clip;
   }
 
   ::selection {

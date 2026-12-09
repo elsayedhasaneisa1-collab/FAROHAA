@@ -154,7 +154,8 @@ export function WavyBall() {
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
         onKeyDown={onKeyDown}
-        className="block size-24 cursor-grab touch-none select-none rounded-full outline-offset-8 active:cursor-grabbing sm:size-32 lg:size-40"
+        /* touch-pan-y: vertical swipes still scroll the page; horizontal drags move the ball. */
+        className="block size-24 cursor-grab touch-pan-y select-none rounded-full outline-offset-8 active:cursor-grabbing sm:size-32 lg:size-40"
       >
         <span className={`wavy-squish ${pressed ? "pressed" : ""}`}>
           <svg ref={spinRef} viewBox="0 0 100 100" className="block size-full drop-shadow-[6px_6px_0_#151311]" aria-hidden="true">

@@ -39,6 +39,13 @@
 - `=true`: إنشاء الحسابات وتسجيل الدخول عبر Supabase Auth، مع بقاء جلسة الكوكيز الحالية. يُنشأ المستخدم عبر Service Role مع تأكيد البريد تلقائيًا (نفس سلوك النظام الحالي بلا تأكيد).
 - الحسابات القديمة التي أُنشئت قبل التفعيل تواصل الدخول عبر التحقق المحلي.
 
+### الدخول بحساب Google
+
+- زر «الدخول بحساب Google» يظهر في صفحتي الدخول وإنشاء الحساب فقط عندما `SUPABASE_AUTH_ENABLED=true` (وإلا يبقى المسار معطّلًا والزر مخفيًا).
+- في Supabase: **Authentication → Providers → Google** ثم أضف Client ID و Client Secret من Google Cloud Console.
+- في **Authentication → URL Configuration → Redirect URLs** أضف `https://<domain>/auth/callback` (و `http://localhost:3000/auth/callback` للتطوير).
+- المسار: `/auth/google` يبدأ التحويل (PKCE، والـ verifier في كوكي httpOnly لعشر دقائق)، و`/auth/callback` يبادل الكود، ينشئ الحساب محليًا إن لم يكن موجودًا، ثم يفتح الجلسة. لا تُخزَّن التوكنات في أي كوكي.
+
 ## 5) Catbox للصور
 
 - الرفع من جهة الخادم فقط عبر `POST /api/upload` (يتطلب جلسة). المفاتيح لا تصل للمتصفح.
