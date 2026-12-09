@@ -3,6 +3,15 @@ import type { NextConfig } from "next";
 const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex" };
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "files.catbox.moe",
+        pathname: "/**",
+      },
+    ],
+  },
   async headers() {
     return [
       // Gift pages must never be indexed, and must never leak their private token via Referer.
@@ -10,6 +19,7 @@ const nextConfig: NextConfig = {
       { source: "/dashboard", headers: [NOINDEX] },
       { source: "/dashboard/:path*", headers: [NOINDEX] },
       { source: "/api/:path*", headers: [NOINDEX] },
+      { source: "/auth/:path*", headers: [NOINDEX] },
       { source: "/offline", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       {
         source: "/sw.js",

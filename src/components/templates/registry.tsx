@@ -1,15 +1,11 @@
 "use client";
 
 import type { GiftConfig } from "@/lib/templates";
+import { ChristmasTemplate } from "./christmas-template";
 import type { TplProps } from "./shared";
-import { BirthdayTemplate } from "./birthday-template";
-import { LetterTemplate } from "./letter-template";
-import { MemoriesTemplate } from "./memories-template";
-import { ChallengeTemplate } from "./challenge-template";
-import { GiftboxTemplate } from "./giftbox-template";
 
 export function TemplateRuntime({
-  id,
+  id: _id,
   config,
   recipient,
   sender,
@@ -31,20 +27,7 @@ export function TemplateRuntime({
     extraUrl,
   };
 
-  switch (id) {
-    case "birthday":
-      return <BirthdayTemplate {...props} />;
-    case "letter":
-    case "love": // legacy gifts
-      return <LetterTemplate {...props} />;
-    case "memories":
-    case "thanks": // legacy gifts
-      return <MemoriesTemplate {...props} />;
-    case "challenge":
-    case "success": // legacy gifts
-      return <ChallengeTemplate {...props} />;
-    case "surprise":
-    default:
-      return <GiftboxTemplate {...props} />;
-  }
+  // FAROHAA currently ships one premium template: Christmas Magic.
+  // The id is accepted to preserve the existing publishing/loading contract.
+  return <ChristmasTemplate {...props} />;
 }

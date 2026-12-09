@@ -1,10 +1,8 @@
 import { ImageResponse } from "next/og";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { gifts } from "@/db/schema";
 import { isGiftLocked } from "@/lib/gift-rows";
 import { OG, loadDataUrl, loadOgFonts, type OgFont } from "@/lib/og-assets";
 import { arabicLine, chip, stickerText } from "@/lib/og-ui";
+import { getPublishedGiftByToken } from "@/lib/queries";
 import { getTemplate } from "@/lib/templates";
 
 // Only public-safe fields are drawn here. The private message is never part of the image.
@@ -13,30 +11,17 @@ export const alt = "هدية مخصوصة من فرحة ديجيتال";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
 
 const OG_BACKGROUND: Record<string, string> = {
-  birthday: "#FFD1E3",
-  letter: "#F1E6FF",
-  memories: "#DDF6E7",
-  challenge: "#E7FFB0",
-  surprise: "#D9CFFB",
+  christmas: "#0B241C",
 };
 
 const HIGHLIGHT: Record<string, string> = {
-  birthday: "مفاجأة عيد ميلاد!",
-  letter: "رسالة إليك",
-  memories: "ذكرياتنا الحلوة",
-  challenge: "تحدي أعز صديق!",
-  surprise: "افتح هديتك!",
+  christmas: "سحر الكريسماس 🎄",
 };
 
-async function findGift(token: string) {
-  if (!TOKEN_PATTERN.test(token)) return null;
-  const [gift] = await db.select().from(gifts).where(eq(gifts.token, token)).limit(1);
-  return gift ?? null;
-}
+const findGift = getPublishedGiftByToken;
 
 function fallbackImage(fonts: OgFont[]) {
   return new ImageResponse(

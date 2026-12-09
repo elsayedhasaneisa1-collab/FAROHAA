@@ -139,7 +139,7 @@ export function WavyBall() {
 
   return (
     <div
-      className={`wavy-host fixed left-0 top-[74px] z-30 lg:top-[88px] ${tucked ? "-translate-x-[76%]" : "-translate-x-1/2"}`}
+      className={`wavy-host pointer-events-none fixed left-0 top-[74px] z-30 lg:top-[88px] ${tucked ? "-translate-x-[76%]" : "-translate-x-1/2"}`}
       aria-hidden={false}
     >
       <button
@@ -154,7 +154,7 @@ export function WavyBall() {
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
         onKeyDown={onKeyDown}
-        className="block size-24 cursor-grab touch-none select-none rounded-full outline-offset-8 active:cursor-grabbing sm:size-32 lg:size-40"
+        className="pointer-events-auto block size-24 cursor-grab touch-none select-none rounded-full outline-offset-8 active:cursor-grabbing sm:size-32 lg:size-40"
       >
         <span className={`wavy-squish ${pressed ? "pressed" : ""}`}>
           <svg ref={spinRef} viewBox="0 0 100 100" className="block size-full drop-shadow-[6px_6px_0_#151311]" aria-hidden="true">

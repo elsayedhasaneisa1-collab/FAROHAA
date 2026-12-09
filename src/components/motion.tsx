@@ -93,7 +93,7 @@ export function Burst({
   const isConfetti = effect !== "hearts" && effect !== "stars";
 
   return (
-    <div aria-hidden="true" className={`pointer-events-none ${fixed ? "fixed" : "absolute"} inset-0 z-50 overflow-visible`}>
+    <div aria-hidden="true" className={`pointer-events-none ${fixed ? "fixed" : "absolute"} inset-0 z-50 overflow-hidden`}>
       {pieces.map((p) => {
         const style = {
           "--x": `${p.x}px`,
@@ -136,7 +136,7 @@ export function EffectDemo() {
 
   return (
     <div className="flex flex-1 flex-col items-center justify-between gap-5">
-      <div className="relative grid min-h-[230px] w-full flex-1 place-items-center rounded-[1.75rem] border-2 border-dashed border-ink/40 lg:min-h-[320px]">
+      <div className="relative grid min-h-[230px] w-full flex-1 place-items-center overflow-hidden rounded-[1.75rem] border-2 border-dashed border-ink/40 lg:min-h-[320px]">
         <Burst fire={fire} effect={effect} count={30} spread={0.75} />
         <button
           key={fire}
@@ -150,7 +150,7 @@ export function EffectDemo() {
         </button>
         <span className="caret absolute bottom-3 text-sm font-bold text-ink-soft">دوس على الهدية</span>
       </div>
-      <div className="grid w-full grid-cols-3 gap-2">
+      <div className="grid w-full min-w-0 grid-cols-3 gap-1.5 sm:gap-2">
         {GIFT_EFFECTS.map((item) => (
           <button
             key={item.id}
@@ -158,9 +158,10 @@ export function EffectDemo() {
             data-sound="pop"
             onClick={() => play(item.id)}
             aria-pressed={effect === item.id}
-            className={`btn btn-sm w-full ${effect === item.id ? "btn-ink" : "btn-white"}`}
+            className={`btn btn-sm w-full min-w-0 gap-1 px-1.5 text-xs sm:gap-2 sm:px-3 sm:text-[0.85rem] ${effect === item.id ? "btn-ink" : "btn-white"}`}
           >
-            {item.emoji} {item.label}
+            <span aria-hidden="true">{item.emoji}</span>
+            <span className="truncate">{item.label}</span>
           </button>
         ))}
       </div>

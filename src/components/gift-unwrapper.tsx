@@ -25,7 +25,7 @@ type GiftPayload = {
   lockedInitially: boolean;
 };
 
-type Surprise = { message: string; surpriseUrl: string };
+type Surprise = { message: string; surpriseUrl: string; config: GiftConfig | null };
 type Parts = { d: number; h: number; m: number; s: number };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -34,14 +34,14 @@ const unlockFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "full", timeS
 function Countdown({ parts, label }: { parts: Parts | null; label: string }) {
   const units = [["d", "يوم"], ["h", "ساعة"], ["m", "دقيقة"], ["s", "ثانية"]] as const;
   return (
-    <div className="mt-9">
-      <div className="flex justify-center gap-2 sm:gap-3">
+    <div className="mt-9 w-full max-w-[23rem] sm:max-w-md">
+      <div className="grid grid-cols-4 gap-2 sm:gap-3">
         {units.map(([key, unit]) => (
-          <div key={key} className="card w-[4.6rem] overflow-hidden bg-white px-2 py-3 sm:w-24">
-            <span key={parts ? parts[key] : "x"} className="tick block font-display text-4xl leading-none tabular-nums sm:text-5xl">
+          <div key={key} className="card min-w-0 overflow-hidden bg-white px-1.5 py-3 sm:px-2">
+            <span key={parts ? parts[key] : "x"} className="tick block font-display text-3xl leading-none tabular-nums sm:text-5xl">
               {parts ? pad(parts[key]) : "--"}
             </span>
-            <span className="mt-2 block text-xs font-bold text-ink-soft">{unit}</span>
+            <span className="mt-2 block text-[11px] font-bold text-ink-soft sm:text-xs">{unit}</span>
           </div>
         ))}
       </div>
@@ -160,7 +160,7 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
       setFire((f) => f + 1);
       playSound("open");
       await new Promise((resolve) => window.setTimeout(resolve, 700));
-      setSurprise({ message: result.message, surpriseUrl: result.surpriseUrl });
+      setSurprise({ message: result.message, surpriseUrl: result.surpriseUrl, config: result.config });
       setStage("open");
       setFire((f) => f + 1);
     });
@@ -230,7 +230,7 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
           <div className="w-full">
             <TemplateRuntime
               id={gift.template}
-              config={gift.config}
+              config={surprise.config ?? gift.config}
               recipient={gift.recipientName}
               sender={gift.senderName}
               message={surprise.message}

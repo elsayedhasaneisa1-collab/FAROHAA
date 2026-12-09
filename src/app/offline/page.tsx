@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function OfflinePage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col overflow-x-clip px-5 py-6">
       <Link href="/" aria-label="فرحة ديجيتال"><Logo swing /></Link>
       <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-2">
         <div className="order-2 lg:order-1">

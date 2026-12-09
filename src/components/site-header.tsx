@@ -43,9 +43,9 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-5">
-          <Link href="/" aria-label="فرحة ديجيتال، الصفحة الرئيسية">
+      <header className="sticky top-0 z-40 w-full max-w-full border-b-2 border-ink bg-paper/95 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <Link href="/" aria-label="فرحة ديجيتال، الصفحة الرئيسية" className="min-w-0 shrink">
             <Logo swing />
           </Link>
 
@@ -57,7 +57,7 @@ export function SiteHeader() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <SoundToggle compact className="hidden size-10 place-items-center rounded-full border-2 border-ink bg-white shadow-hard-sm transition hover:-translate-y-0.5 sm:grid" />
             <Link href="/login" className="hidden px-2 text-sm font-bold md:inline-flex">دخول</Link>
             <Link href="/dashboard/new" className="btn btn-flame btn-sm hidden sm:inline-flex">
@@ -81,7 +81,7 @@ export function SiteHeader() {
       <div
         aria-hidden="true"
         onClick={() => toggle(false)}
-        className={`fixed inset-0 z-[55] bg-ink/50 backdrop-blur-[3px] transition-opacity duration-500 ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className={`fixed inset-0 z-[55] touch-none bg-ink/50 backdrop-blur-[3px] transition-opacity duration-500 ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
       />
 
       <aside
@@ -90,7 +90,7 @@ export function SiteHeader() {
         aria-modal="true"
         aria-label="قائمة فرحة ديجيتال"
         inert={!open}
-        className={`drawer fixed inset-y-0 left-0 z-[60] flex w-[min(86vw,400px)] flex-col overflow-y-auto border-e-2 border-ink bg-paper shadow-[12px_0_0_#151311] ${open ? "open" : ""}`}
+        className={`drawer fixed inset-y-0 left-0 z-[60] flex w-[min(86vw,400px)] flex-col overflow-x-hidden overflow-y-auto border-e-2 border-ink bg-paper shadow-[12px_0_0_#151311] ${open ? "open" : ""}`}
       >
         <div className="flex items-center justify-between border-b-2 border-ink px-5 py-3.5">
           <Logo swing={open} />

@@ -25,10 +25,10 @@ export function DashboardNav({ userName, email }: { userName: string; email: str
   }
 
   return (
-    <aside className="flex flex-col gap-6 border-b-2 border-ink bg-white p-5 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-e-2">
+    <aside className="flex w-full min-w-0 flex-col gap-5 border-b-2 border-ink bg-white p-4 sm:gap-6 sm:p-5 lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-e-2">
       <Link href="/dashboard" className="inline-block"><Logo swing /></Link>
 
-      <nav className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+      <nav className="flex max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1 lg:flex-col lg:overflow-visible">
         {NAV.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;

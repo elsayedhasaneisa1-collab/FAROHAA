@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { gifts } from "@/db/schema";
 import { GiftUnwrapper } from "@/components/gift-unwrapper";
 import { isGiftLocked } from "@/lib/gift-rows";
+import { getPublishedGiftByToken } from "@/lib/queries";
 import { getTemplate } from "@/lib/templates";
 
 export const dynamic = "force-dynamic";
@@ -21,11 +19,7 @@ const NEVER_INDEX = {
 };
 const unlockFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
 
-async function findGift(token: string) {
-  if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
-  const [gift] = await db.select().from(gifts).where(eq(gifts.token, token)).limit(1);
-  return gift ?? null;
-}
+const findGift = getPublishedGiftByToken;
 
 export async function generateViewport({ params }: { params: Promise<{ token: string }> }): Promise<Viewport> {
   const { token } = await params;
@@ -84,7 +78,6 @@ export default async function GiftPage({ params }: { params: Promise<{ token: st
       gift={{
         token: gift.token,
         template: gift.template,
-        config: gift.config,
         recipientName: gift.recipientName,
         senderName: gift.senderName,
         occasion: gift.occasion,
