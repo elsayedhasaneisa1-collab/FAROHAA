@@ -63,36 +63,70 @@ function sanitizeConfig(template: string, raw: unknown): GiftConfig {
   const input = (raw ?? {}) as Record<string, unknown>;
   const config: GiftConfig = {};
 
-  // Shared image field (box reveal / letter photo).
   const photoUrl = safeMediaUrl(input.photoUrl);
   if (photoUrl) config.photoUrl = photoUrl;
 
+  // Shared premium theme customization (Royal / Soft / Editorial / Cinematic / Minimal).
+  const themeAccent = cleanText(input.themeAccent, 24);
+  if (/^#[0-9a-fA-F]{3,8}$/.test(themeAccent)) config.themeAccent = themeAccent;
+  if (input.themeFont === "display" || input.themeFont === "sans") config.themeFont = input.themeFont;
+
+  const headline = cleanText(input.headline, 120);
+  if (headline) config.headline = headline;
+  const subtitle = cleanText(input.subtitle, 160);
+  if (subtitle) config.subtitle = subtitle;
+  const closing = cleanText(input.closing, 600);
+  if (closing) config.closing = closing;
+
+  const mapPhotos = (value: unknown, prefix: string) =>
+    Array.isArray(value)
+      ? value
+          .slice(0, 8)
+          .map((photo, i) => {
+            const item = (photo ?? {}) as Record<string, unknown>;
+            return {
+              id: typeof item.id === "string" && item.id ? item.id.slice(0, 60) : `${prefix}_${i}`,
+              url: safeMediaUrl(item.url) ?? "",
+              caption: cleanText(item.caption, 80),
+            };
+          })
+          .filter((photo) => photo.url)
+      : [];
+
+  // Gallery is the shared multi-image list used by the five premium templates.
+  const gallery = mapPhotos(input.gallery, "g");
+  if (gallery.length) config.gallery = gallery;
+  // Christmas keeps its own photos list.
+  const photos = mapPhotos(input.photos, "p");
+  if (photos.length) config.photos = photos;
+
+  if (Array.isArray(input.timeline)) {
+    config.timeline = input.timeline
+      .slice(0, 6)
+      .map((item, i) => {
+        const m = (item ?? {}) as Record<string, unknown>;
+        return {
+          id: typeof m.id === "string" && m.id ? m.id.slice(0, 60) : `m_${i}`,
+          date: cleanText(m.date, 40),
+          title: cleanText(m.title, 90),
+          text: cleanText(m.text ?? m.description, 500),
+          description: cleanText(m.description ?? m.text, 500),
+          photo: safeMediaUrl(m.photo) ?? "",
+        };
+      })
+      .filter((m) => m.title || m.text || m.photo);
+  }
+
+  // Christmas-specific letter/box fields.
   if (template === "christmas") {
     const letterTitle = cleanText(input.letterTitle, 80);
     if (letterTitle) config.letterTitle = letterTitle;
-
     const signature = cleanText(input.signature, 80);
     if (signature) config.signature = signature;
-
     const giftMessage = cleanText(input.giftMessage, 400);
     if (giftMessage) config.giftMessage = giftMessage;
-
     const newYearWish = cleanText(input.newYearWish, 500);
     if (newYearWish) config.newYearWish = newYearWish;
-
-    if (Array.isArray(input.photos)) {
-      config.photos = input.photos
-        .slice(0, 8)
-        .map((photo, i) => {
-          const item = (photo ?? {}) as Record<string, unknown>;
-          return {
-            id: typeof item.id === "string" && item.id ? item.id.slice(0, 60) : `xmas_p_${i}`,
-            url: safeMediaUrl(item.url) ?? "",
-            caption: cleanText(item.caption, 60),
-          };
-        })
-        .filter((photo) => photo.url);
-    }
   }
 
   return config;

@@ -11,7 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { GiftConfig } from "@/lib/templates";
 
-export type UserRole = "user" | "merchant" | "admin";
+export type UserRole = "user" | "merchant" | "admin" | "owner";
 export type GiftStatus = "draft" | "published" | "archived";
 export type MediaPurpose =
   | "gift_photo"
@@ -315,3 +315,35 @@ export type LibraryItem = typeof libraryItems.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type OrderItem = typeof orderItems.$inferSelect;
 export type UserEntitlement = typeof userEntitlements.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Owner dashboard: audit trail + platform settings (added for FAROHAA owner).
+// ---------------------------------------------------------------------------
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull().default(""),
+    entityId: text("entity_id").notNull().default(""),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    ip: text("ip").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("audit_logs_actor_idx").on(table.actorId, table.createdAt),
+    index("audit_logs_action_idx").on(table.action, table.createdAt),
+  ],
+);
+
+export const platformSettings = pgTable("platform_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<unknown>().notNull().default({}),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type PlatformSetting = typeof platformSettings.$inferSelect;

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Gift, LayoutDashboard, LogOut, Plus } from "lucide-react";
+import { Gift, LayoutDashboard, LogOut, Plus, ShieldCheck } from "lucide-react";
 import { logOutAction } from "@/app/actions";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
@@ -14,7 +14,7 @@ const NAV = [
   { href: "/dashboard/new", label: "اعمل هدية", icon: Plus },
 ];
 
-export function DashboardNav({ userName, email }: { userName: string; email: string }) {
+export function DashboardNav({ userName, email, isOwner = false }: { userName: string; email: string; isOwner?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -46,6 +46,13 @@ export function DashboardNav({ userName, email }: { userName: string; email: str
           );
         })}
       </nav>
+
+      {isOwner ? (
+        <Link href="/owner" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink bg-ink px-4 py-3 font-bold text-paper transition hover:-translate-y-0.5" title="لوحة المالك">
+          <ShieldCheck className="size-5 text-lime" />
+          <span>لوحة المالك</span>
+        </Link>
+      ) : null}
 
       <div className="hidden rounded-2xl border-2 border-ink bg-paper p-4 lg:mt-auto lg:block">
         <p className="font-display text-xl leading-tight">{userName}</p>

@@ -20,6 +20,11 @@ const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeS
 const PREVIEW_FALLBACK = "دي رسالة تجريبية من فرحة ديجيتال — اكتب رسالتك في الاستوديو وهتظهر مكانها في تجربة الهدية.";
 
 const MESSAGE_META: Record<string, { label: string; placeholder: string }> = {
+  royal: { label: "نص الدعوة الملكية *", placeholder: "نص راقٍ يظهر داخل الدعوة الملكية..." },
+  soft: { label: "رسالة الذكريات *", placeholder: "اكتب رسالة رومانسية تظهر في مشاهد الذكريات..." },
+  editorial: { label: "النص التحريري *", placeholder: "عنوان أو اقتباس أو قصة قصيرة بأسلوب المجلات..." },
+  cinematic: { label: "النص السينمائي *", placeholder: "جملة تظهر في المشاهد السينمائية..." },
+  minimal: { label: "الرسالة الهادئة *", placeholder: "كلمات قليلة وأنيقة..." },
   christmas: {
     label: "رسالة سانتا / رسالة الكريسماس *",
     placeholder: "مثلاً: كل سنة وأنت بألف خير! عيد ميلاد مجيد وسنة جديدة مليانة فرحة...",
@@ -89,7 +94,7 @@ export function GiftBuilder({
   const shareUrl = created ? `${origin}/g/${created}` : "";
   const progress = [recipientName.trim().length >= 2, senderName.trim().length >= 2, message.trim().length >= 10].filter(Boolean).length;
   const unlockLabel = unlockAt ? dateFormat.format(new Date(unlockAt)) : "";
-  const messageMeta = MESSAGE_META[templateId] ?? MESSAGE_META.christmas;
+  const messageMeta = MESSAGE_META[templateId] ?? MESSAGE_META.royal;
 
   function selectTemplate(id: GiftTemplate["id"]) {
     const next = catalog.find((t) => t.id === id) ?? catalog[0];
@@ -229,14 +234,14 @@ export function GiftBuilder({
   return (
     <div className="space-y-8">
       <header>
-        <Chip tone="peach"><Sparkles className="size-3.5" /> استوديو الهدايا · قالب كريسماس مجاني</Chip>
-        <h1 className="mt-4 font-display text-[clamp(2.5rem,5vw,4rem)] leading-tight">اصنع تجربة Christmas Magic.</h1>
-        <p className="mt-2 text-lg text-ink-soft">قالب سينمائي متعدد المشاهد: ليلة ثلجية، رسالة سانتا، صندوق مفاجأة، وأمنية السنة الجديدة — مجاناً.</p>
+        <Chip tone="peach"><Sparkles className="size-3.5" /> استوديو القوالب · 6 قوالب مجانية</Chip>
+        <h1 className="mt-4 font-display text-[clamp(2.5rem,5vw,4rem)] leading-tight">اختار هويتك، واصنع تجربة.</h1>
+        <p className="mt-2 text-lg text-ink-soft">خمسة قوالب احترافية بهويات بصرية مختلفة + Christmas Magic — كلها مجانية وقابلة للتخصيص والنشر.</p>
       </header>
 
-      {/* Template gallery — currently a single premium template */}
+      {/* Template gallery */}
       <section>
-        <div className="grid grid-cols-1 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           {catalog.map((item) => {
             const selected = item.id === templateId;
             return (
@@ -245,22 +250,20 @@ export function GiftBuilder({
                 type="button"
                 onClick={() => selectTemplate(item.id)}
                 aria-pressed={selected}
-                className={`group relative flex min-h-[132px] min-w-0 items-center gap-4 overflow-hidden rounded-3xl border-2 border-ink p-4 text-start transition duration-200 sm:gap-6 sm:p-6 ${
+                className={`group relative flex min-h-[168px] min-w-0 flex-col overflow-hidden rounded-3xl border-2 border-ink p-3.5 text-start transition duration-200 sm:p-4 ${
                   selected ? "-translate-y-1 shadow-hard" : "bg-white hover:-translate-y-1 hover:shadow-hard-sm"
                 }`}
-                style={{ background: item.pageBg }}
+                style={selected ? { background: item.pageBg } : undefined}
               >
-                <span className="grid size-20 shrink-0 place-items-center rounded-3xl border-2 border-ink bg-white text-5xl shadow-hard-sm transition group-hover:scale-105 sm:size-24 sm:text-6xl">{item.emoji}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-2xl leading-tight sm:text-3xl">{item.name}</span>
-                    {selected ? (
-                      <span className="grid size-7 place-items-center rounded-full border-2 border-ink bg-ink text-paper"><Check className="size-4" /></span>
-                    ) : null}
-                    <span className="chip bg-white/90 text-[11px]">مجاني</span>
-                  </span>
-                  <span className="mt-1 block text-sm font-bold leading-6 text-ink-soft sm:text-base">{item.tagline}</span>
-                </span>
+                <div className="flex w-full items-start justify-between gap-2">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-2xl border-2 border-ink bg-white text-3xl shadow-hard-sm transition group-hover:scale-110">{item.emoji}</span>
+                  {selected ? (
+                    <span className="grid size-7 shrink-0 place-items-center rounded-full border-2 border-ink bg-ink text-paper"><Check className="size-4" /></span>
+                  ) : null}
+                </div>
+                <p className="mt-3 min-w-0 font-display text-lg leading-tight sm:text-xl">{item.name}</p>
+                <p className="mt-1 line-clamp-3 text-[11px] font-bold leading-5 text-ink-soft">{item.tagline}</p>
+                <span className="chip mt-2 w-fit bg-white/90 px-2 py-0.5 text-[10px]">مجاني</span>
               </button>
             );
           })}

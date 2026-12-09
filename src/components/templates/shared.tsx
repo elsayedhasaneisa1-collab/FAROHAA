@@ -61,6 +61,9 @@ export function TplNav({
 }: {
   onBack?: () => void;
   onNext?: () => void;
+  onPick?: (i: number) => void;
+  step?: number;
+  count?: number;
   nextLabel?: string;
   backLabel?: string;
   nextDisabled?: boolean;

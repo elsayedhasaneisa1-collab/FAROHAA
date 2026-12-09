@@ -1,11 +1,22 @@
 "use client";
 
-import type { GiftConfig } from "@/lib/templates";
+import type { GiftConfig, TemplateId } from "@/lib/templates";
 import { ChristmasTemplate } from "./christmas-template";
+import {
+  CinematicExperienceTemplate,
+  ModernEditorialTemplate,
+  MinimalLuxuryTemplate,
+  RoyalEleganceTemplate,
+  SoftMemoriesTemplate,
+} from "./premium-themes";
 import type { TplProps } from "./shared";
 
+/**
+ * Single rendering entry used by the public gift page and the builder preview.
+ * Every catalog id maps to a distinct, fully interactive template experience.
+ */
 export function TemplateRuntime({
-  id: _id,
+  id,
   config,
   recipient,
   sender,
@@ -27,7 +38,22 @@ export function TemplateRuntime({
     extraUrl,
   };
 
-  // FAROHAA currently ships one premium template: Christmas Magic.
-  // The id is accepted to preserve the existing publishing/loading contract.
-  return <ChristmasTemplate {...props} />;
+  const templateId = id as TemplateId;
+
+  switch (templateId) {
+    case "royal":
+      return <RoyalEleganceTemplate {...props} />;
+    case "soft":
+      return <SoftMemoriesTemplate {...props} />;
+    case "editorial":
+      return <ModernEditorialTemplate {...props} />;
+    case "cinematic":
+      return <CinematicExperienceTemplate {...props} />;
+    case "minimal":
+      return <MinimalLuxuryTemplate {...props} />;
+    case "christmas":
+    default:
+      // Unknown/legacy ids safely render the current flagship Christmas experience.
+      return <ChristmasTemplate {...props} />;
+  }
 }

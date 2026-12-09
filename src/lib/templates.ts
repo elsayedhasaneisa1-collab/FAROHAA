@@ -3,29 +3,40 @@
 
 export type EffectId = "confetti" | "hearts" | "stars";
 
-export type TemplateId = "christmas";
+export type TemplateId = "royal" | "soft" | "editorial" | "cinematic" | "minimal" | "christmas";
 
 export type TemplatePhoto = { id: string; url: string; caption?: string };
+export type MemoryItem = { id: string; date: string; title: string; text?: string; description?: string; photo?: string };
 
-/** All Christmas Magic customization data. The core Santa message lives in gifts.message. */
+/** All template-specific optional data. The core personal message lives in gifts.message. */
 export type GiftConfig = {
-  // Christmas Magic
-  letterTitle?: string;
-  signature?: string;
+  // Shared rich customization used by the five premium templates + Christmas.
+  themeAccent?: string;
+  themeFont?: "display" | "sans";
+  headline?: string;
+  subtitle?: string;
+  closing?: string;
+  gallery?: TemplatePhoto[];
+  timeline?: MemoryItem[];
+
+  // Image + letter fields reused across templates.
   photoUrl?: string;
   photos?: TemplatePhoto[];
+  letterTitle?: string;
+  signature?: string;
+
+  // Christmas-specific.
   giftMessage?: string;
   newYearWish?: string;
 
-  // Tolerant legacy fields so previously created gifts/config JSON keep validating.
+  // Tolerant legacy fields from earlier template versions / stored JSON.
   age?: number;
-  headline?: string;
+  headlineLegacy?: string;
   greeting?: string;
   finalSurprise?: string;
-  closing?: string;
-  extraSurprise?: string;
-  memories?: Array<{ photo?: string }>;
+  memories?: MemoryItem[];
   questions?: unknown[];
+  extraSurprise?: string;
 };
 
 export type GiftTemplate = {
@@ -36,7 +47,7 @@ export type GiftTemplate = {
   emoji: string;
   occasion: string;
   effect: EffectId;
-  /** Full CSS background used on the gift page. */
+  /** Full CSS background used on the outer gift gate page (kept light for contrast). */
   pageBg: string;
   /** Solid accent for closed boxes / strong buttons. */
   primary: string;
@@ -49,11 +60,91 @@ export type GiftTemplate = {
 
 export const TEMPLATES: GiftTemplate[] = [
   {
+    id: "royal",
+    name: "Royal Elegance",
+    tagline: "هوية ملكية عاجية وذهبية بزخارف راقية",
+    description: "تجربة دعوة ملكية فاخرة: Hero سينمائي داكن بذهب لامع، زخارف وأركان مزخرفة، معرض صور بإطارات ذهبية، وحركات ظهور ناعمة.",
+    emoji: "👑",
+    occasion: "مناسبة راقية",
+    effect: "stars",
+    pageBg: "linear-gradient(165deg,#FBF4E2 0%,#F3E2B3 52%,#E7D3A0 130%)",
+    primary: "#8A6A1F",
+    accent: "#C9A24B",
+    soft: "#FBF6E9",
+    features: ["Hero ملكي سينمائي", "زخارف ذهبية وأركان كلاسيكية", "معرض صور فاخر", "حركات ظهور ناعمة"],
+    closedCta: "افتح الدعوة الملكية",
+    stageHint: "استعرض المشاهد الملكية",
+  },
+  {
+    id: "soft",
+    name: "Soft Memories",
+    tagline: "رومانسي هادئ بوردي وبيج وذكريات",
+    description: "تصميم رومانسي ناعم بخلفيات زهرية وتفاصيل زهرية، صور كبيرة بإطارات أنيقة، تايم لاين للذكريات، وانتقالات سلسة.",
+    emoji: "🌸",
+    occasion: "ذكرى سعيدة",
+    effect: "hearts",
+    pageBg: "linear-gradient(165deg,#FFE9F0 0%,#FBEAD9 55%,#FFFFFF 130%)",
+    primary: "#D6336C",
+    accent: "#F4A6C0",
+    soft: "#FFF5F8",
+    features: ["أجواء وردية ناعمة", "تايم لاين للذكريات", "إطارات صور أنيقة", "انتقالات سلسة"],
+    closedCta: "افتح ذكرياتنا",
+    stageHint: "تنقّل عبر الذكريات",
+  },
+  {
+    id: "editorial",
+    name: "Modern Editorial",
+    tagline: "مستوحى من المجلات العالمية بتايبوغرافي قوية",
+    description: "توزيع غير تقليدي، عناوين ضخمة، مساحات بيضاء مدروسة، صور بأحجام مختلفة، وتكوينات بصرية مميزة بأسلوب المجلات.",
+    emoji: "📰",
+    occasion: "دعوة عصرية",
+    effect: "confetti",
+    pageBg: "linear-gradient(165deg,#FFFFFF 0%,#F2F1EC 55%,#E7E4DA 130%)",
+    primary: "#151311",
+    accent: "#FF5A36",
+    soft: "#F7F6F2",
+    features: ["Typography قوية", "توزيع مجلات غير تقليدي", "صور بأحجام مختلفة", "مساحات بيضاء مدروسة"],
+    closedCta: "افتح العدد الخاص",
+    stageHint: "اقلب صفحات التجربة التحريرية",
+  },
+  {
+    id: "cinematic",
+    name: "Cinematic Experience",
+    tagline: "تجربة بصرية سينمائية داكنة بصور Full Screen",
+    description: "خلفيات داكنة، صور ملء الشاشة بتأثير Ken Burns، انتقالات تشبه الأفلام، أقسام متداخلة، وافتتاحية سينمائية مميزة.",
+    emoji: "🎬",
+    occasion: "عرض سينمائي",
+    effect: "stars",
+    pageBg: "linear-gradient(165deg,#DCE7FF 0%,#C9B8FF 55%,#F6E7C8 130%)",
+    primary: "#0B1B33",
+    accent: "#7AA2FF",
+    soft: "#0E1726",
+    features: ["افتتاحية سينمائية", "صور Full Screen متحركة", "انتقالات ومراحل", "أقسام متداخلة داكنة"],
+    closedCta: "ابدأ التجربة السينمائية",
+    stageHint: "شغّل المشاهد السينمائية",
+  },
+  {
+    id: "minimal",
+    name: "Minimal Luxury",
+    tagline: "مينيمل راقٍ بألوان محايدة وتفاصيل دقيقة",
+    description: "تصميم Minimal احترافي بمساحات واسعة، خطوط راقية، خطوط رفيعة، وتفاصيل ذهبية دقيقة جدًا دون ازدحام.",
+    emoji: "🤍",
+    occasion: "مناسبة هادئة وراقية",
+    effect: "stars",
+    pageBg: "linear-gradient(165deg,#FAFAF7 0%,#F1EFE7 60%,#E6E2D4 130%)",
+    primary: "#3A362C",
+    accent: "#B79B5E",
+    soft: "#F7F5EF",
+    features: ["مساحات واسعة", "تفاصيل ذهبية دقيقة", "خطوط رفيعة راقية", "تصميم بلا ازدحام"],
+    closedCta: "افتح الدعوة الهادئة",
+    stageHint: "استمتع بالتفاصيل البسيطة",
+  },
+  {
     id: "christmas",
     name: "Christmas Magic — سحر الكريسماس",
     tagline: "ليلة ثلجية، شجرة مضيئة، رسالة سانتا، وصندوق مفاجأة",
     description:
-      "تجربة كريسماس سينمائية متعددة المشاهد: ليلة شتوية مع ثلج وشجرة متلألئة، رسالة سانتا داخل ظرف احتفالي يتفتح تدريجيًا، صندوق هدية ثلاثي الأبعاد يكشف الصورة والرسالة، ومشهد ختامي لأمنية السنة الجديدة.",
+      "تجربة كريسماس سينمائية متعددة المشاهد: ليلة شتوية مع ثلج وشجرة متلألئة، رسالة سانتا داخل ظرف احتفالي يتفتح تدريجيًا، صندوق هدية يكشف الصورة والرسالة، ومشهد ختامي لأمنية السنة الجديدة.",
     emoji: "🎄",
     occasion: "كريسماس",
     effect: "stars",
@@ -67,21 +158,34 @@ export const TEMPLATES: GiftTemplate[] = [
   },
 ];
 
-export function defaultConfig(_id: TemplateId = "christmas"): GiftConfig {
-  return {
-    letterTitle: "رسالة سانتا 🎅",
-    signature: "",
-    photoUrl: "",
-    photos: [],
-    giftMessage: "",
-    newYearWish: "",
-  };
+export function defaultConfig(id: TemplateId | string = "royal"): GiftConfig {
+  switch (id) {
+    case "soft":
+      return { themeAccent: "#D6336C", themeFont: "display", gallery: [], timeline: [] };
+    case "editorial":
+      return { themeAccent: "#FF5A36", themeFont: "sans", headline: "", subtitle: "", closing: "", gallery: [] };
+    case "cinematic":
+      return { themeAccent: "#7AA2FF", gallery: [], closing: "" };
+    case "minimal":
+      return { themeAccent: "#B79B5E", themeFont: "sans", headline: "", closing: "", gallery: [] };
+    case "christmas":
+      return {
+        letterTitle: "رسالة سانتا 🎅",
+        signature: "",
+        photoUrl: "",
+        photos: [],
+        giftMessage: "",
+        newYearWish: "",
+      };
+    case "royal":
+    default:
+      return { themeAccent: "#C9A24B", themeFont: "display", headline: "", subtitle: "", closing: "", gallery: [] };
+  }
 }
 
-/** Every gift in this build resolves to Christmas Magic; old ids are safely aliased to it. */
+/** Every gift resolves to a known template; unknown/legacy ids fall back to Royal Elegance. */
 export function getTemplate(id: string | null | undefined): GiftTemplate {
-  const direct = TEMPLATES.find((template) => template.id === id);
-  return direct ?? TEMPLATES[0];
+  return TEMPLATES.find((template) => template.id === id) ?? TEMPLATES[0];
 }
 
 export function isTemplateId(value: unknown): value is TemplateId {
