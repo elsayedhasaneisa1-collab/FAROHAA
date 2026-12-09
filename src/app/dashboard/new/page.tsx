@@ -38,5 +38,5 @@ export default async function NewGiftPage({ searchParams }: { searchParams: Prom
     };
   }
 
-  return <GiftBuilder sender={user.name} origin={origin} templates={templates} initialGift={initialGift} />;
+  return <GiftBuilder userId={user.id} sender={user.name} origin={origin} templates={templates} initialGift={initialGift} />;
 }

@@ -142,7 +142,7 @@ export function HowItWorks() {
             })}
           </div>
 
-          <div id="how-stage" role="tabpanel" className="relative min-w-0 overflow-hidden rounded-[2rem] border-2 border-ink p-4 shadow-hard-lg transition-colors duration-700 sm:p-8" style={{ backgroundColor: step.stage }}>
+          <div id="how-stage" role="tabpanel" className="relative min-h-[470px] min-w-0 overflow-hidden rounded-[2rem] border-2 border-ink p-4 shadow-hard-lg transition-colors duration-700 sm:p-8" style={{ backgroundColor: step.stage }}>
             <span className="spin-slow absolute -end-6 -top-6 font-display text-8xl text-ink/10">✳</span>
             <div key={active} className="rise-in relative mx-auto max-w-md">
               <p className="mb-4 flex items-center gap-2 text-sm font-bold lg:hidden"><span className="font-display">{step.n}</span> {step.text}</p>

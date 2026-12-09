@@ -8,7 +8,7 @@ import { Burst } from "@/components/motion";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
 import { TemplateRuntime } from "@/components/templates/registry";
-import { GiftShare } from "@/components/gift-share";
+import { ChristmasTemplate, type ChristmasUnlocked } from "@/components/templates/christmas-template";
 import { Logo } from "@/components/ui";
 import { playSound } from "@/lib/sound";
 import { REACTIONS } from "@/lib/gifts";
@@ -125,6 +125,7 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
   const [now, setNow] = useState<number | null>(null);
   const [stage, setStage] = useState<"idle" | "opening" | "open">("idle");
   const [surprise, setSurprise] = useState<Surprise | null>(null);
+  const [christmasComplete, setChristmasComplete] = useState(false);
   const [fire, setFire] = useState(0);
   const [burstEffect, setBurstEffect] = useState<EffectId>(template.effect);
   const [error, setError] = useState("");
@@ -167,6 +168,14 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
     });
   }
 
+  async function openChristmas(): Promise<ChristmasUnlocked | null> {
+    const result = await openGiftAction(gift.token);
+    if (!result.ok) return null;
+    setSurprise({ message: result.message, surpriseUrl: result.surpriseUrl, config: result.config });
+    setStage("open");
+    return { message: result.message, surpriseUrl: result.surpriseUrl, config: result.config };
+  }
+
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden px-4 py-8 transition-[background] duration-700 sm:px-5" style={{ background: template.pageBg }}>
       <Burst fire={fire} effect={burstEffect} fixed count={stage === "open" ? 40 : 36} />
@@ -179,7 +188,24 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
       </div>
 
       <div className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center py-10 text-center">
-        {stage !== "open" ? (
+        {gift.template === "christmas" && !locked ? (
+          <div className="w-full min-w-0">
+            <ChristmasTemplate
+              recipient={gift.recipientName}
+              sender={gift.senderName}
+              message={surprise?.message ?? ""}
+              config={surprise?.config ?? {}}
+              extraUrl={surprise?.surpriseUrl || undefined}
+              onOpen={openChristmas}
+              onComplete={() => setChristmasComplete(true)}
+            />
+            {christmasComplete ? <ReactionPanel token={gift.token} senderName={gift.senderName} /> : null}
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/dashboard/new" className="btn btn-white">ابعث سحر الكريسماس<ArrowUpLeft className="size-4" /></Link>
+              <InstallButton label="ثبّت الهدية كتطبيق" className="btn btn-lime" />
+            </div>
+          </div>
+        ) : stage !== "open" ? (
           <div key={locked ? "locked" : "ready"} className="rise-in flex w-full flex-col items-center">
             <span className="chip bg-white">
               {locked ? <>⏳ مفاجأة بميعاد</> : <><Sparkles className="size-4" /> رسالة مخصوصة ليك · قالب {template.name}</>}
@@ -238,7 +264,6 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
               extraUrl={surprise.surpriseUrl || undefined}
             />
 
-            <GiftShare recipient={gift.recipientName} />
             <ReactionPanel token={gift.token} senderName={gift.senderName} />
 
             <div className="mt-8 flex flex-wrap justify-center gap-3">

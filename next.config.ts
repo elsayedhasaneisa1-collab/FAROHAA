@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "files.catbox.moe",
+        hostname: "**.supabase.co",
         pathname: "/**",
       },
     ],

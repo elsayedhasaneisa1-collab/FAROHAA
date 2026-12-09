@@ -43,13 +43,13 @@ export default async function HomePage() {
                 هدية كبيرة.<br />
                 <span className="inline-block max-w-full -rotate-2 rounded-2xl border-2 border-ink bg-flame px-3 pb-1 shadow-hard transition duration-300 hover:rotate-1">بس بسعر صغير.</span>
               </h1>
-              <p className="rise-in mt-8 flex flex-wrap items-center gap-2 font-display text-[clamp(1.6rem,3vw,2.3rem)]" style={{ animationDelay: "200ms" }}>
+              <p className="rise-in mt-8 grid max-w-[440px] grid-cols-[max-content_minmax(0,1fr)_max-content] items-center gap-2 font-display text-[clamp(1.3rem,3vw,2.3rem)]" style={{ animationDelay: "200ms" }}>
                 فرّح
-                <RotatingWords words={["ماما", "صاحبك", "حبيبتك", "زميلك", "أخوك الصغير", "نفسك"]} className="rounded-xl border-2 border-ink bg-lime shadow-hard-sm" />
+                <RotatingWords words={["ماما", "صاحبك", "حبيبتك", "زميلك", "أخوك الصغير", "نفسك"]} className="h-[1.8em] w-full rounded-xl border-2 border-ink bg-lime shadow-hard-sm" />
                 في دقيقة.
               </p>
               <p className="rise-in mt-6 max-w-lg text-lg leading-9 text-ink-soft" style={{ animationDelay: "280ms" }}>
-                صمّم هدية رقمية شخصية، اكتب كلام من قلبك، اختار تأثير الفتح، وحدد الميعاد. الفرحة توصل برابط واحد.
+                اصنع هديتك بنفسك، عاين التجربة كاملة، وعدّلها في أي وقت بنفس الرابط. مسودتك محفوظة وصورك أخفّ، والفرحة توصل فوراً.
               </p>
               <div className="rise-in mt-9 flex flex-wrap gap-3" style={{ animationDelay: "360ms" }}>
                 <Link href="/dashboard/new" className="btn btn-ink btn-lg">اصنع هديتك مجاناً <ArrowLeft className="size-5" /></Link>
@@ -117,6 +117,7 @@ export default async function HomePage() {
                 {["هدايا رقمية غير محدودة", "تأثيرات الفتح كلها", "جدولة بعدّاد تنازلي", "ردود فعل المستلمين", "تثبيت كتطبيق على الموبايل"].map((item) => (
                   <p key={item} className="mb-3 flex items-center gap-3 font-semibold"><Check className="size-5 shrink-0" />{item}</p>
                 ))}
+                <p className="mt-5 border-t-2 border-ink/20 pt-4 text-xs leading-6 text-ink-soft">الصور بتتضغط تلقائياً، مع حدود استخدام عادلة للمساحة والرفع عشان الخدمة تفضل سريعة للجميع.</p>
               </div>
             </Reveal>
           </div>

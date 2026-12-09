@@ -177,64 +177,95 @@ CREATE TABLE IF NOT EXISTS public.library_items (
   CONSTRAINT library_items_asset_url_check CHECK (asset_url = '' OR asset_url ~* '^https?://')
 );
 
--- 2.7 Seed the single free FAROHAA template: Christmas Magic (safe, idempotent)
+-- 2.7 Seed Default Categories & 5 Free FAROHAA Templates (safe, idempotent)
 INSERT INTO public.template_categories (slug, name_ar, description, icon, sort_order, is_active)
-VALUES ('seasonal', 'مواسم واحتفالات', 'قوالب المناسبات الموسمية والاحتفالات السنوية', '🎄', 1, true)
-ON CONFLICT (slug) DO UPDATE
-  SET name_ar = EXCLUDED.name_ar,
-      description = EXCLUDED.description,
-      icon = EXCLUDED.icon,
-      sort_order = EXCLUDED.sort_order,
-      is_active = EXCLUDED.is_active;
+VALUES
+  ('birthday', 'أعياد الميلاد', 'قوالب احتفالية لأعياد الميلاد والشموع', '🎂', 1, true),
+  ('letters',  'رسائل ومشاعر',  'ظروف ورسائل شخصية واهتمام',            '💌', 2, true),
+  ('memories', 'ذكريات وألبومات', 'خطوط زمنية وألبومات صور تفاعلية',    '📸', 3, true),
+  ('games',    'تحديات وألعاب', 'أسئلة وتحديات ممتعة للأصحاب',          '🧩', 4, true),
+  ('general',  'مفاجآت عامة',   'صناديق هدايا تناسب كل المناسبات',      '🎁', 5, true)
+ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO public.templates (
   id, category_id, name, tagline, description, emoji, occasion, default_effect,
   page_bg, primary_color, accent_color, soft_color, closed_cta, stage_hint,
-  features, default_config, is_free, price_cents, currency, is_active, sort_order
+  features, is_free, price_cents, currency, is_active, sort_order
 )
-VALUES (
-  'christmas',
-  (SELECT id FROM public.template_categories WHERE slug = 'seasonal'),
-  'Christmas Magic — سحر الكريسماس',
-  'ليلة ثلجية، شجرة مضيئة، رسالة سانتا، وصندوق مفاجأة',
-  'تجربة كريسماس سينمائية متعددة المشاهد: ليلة شتوية مع ثلج وشجرة متلألئة، رسالة سانتا داخل ظرف احتفالي يتفتح تدريجيًا، صندوق هدية ثلاثي الأبعاد يكشف الصورة والرسالة، ومشهد ختامي لأمنية السنة الجديدة.',
-  '🎄', 'كريسماس', 'stars',
-  'linear-gradient(165deg,#EAF6FF 0%,#DCEBFF 46%,#F8E7C6 125%)',
-  '#C81E3A', '#F6C453', '#F7FBFF',
-  'افتح مفاجأتك', 'اتنقل بين المشاهد: الرسالة، الصندوق، وأمنية السنة',
-  '["مشهد افتتاحي سينمائي","رسالة سانتا وظرف تفاعلي","صندوق مفاجأة ثلاثي الأبعاد","ثلوج وإضاءة وأمنية سنة جديدة"]'::jsonb,
-  '{"letterTitle":"رسالة سانتا 🎅","signature":"","photoUrl":"","photos":[],"giftMessage":"","newYearWish":""}'::jsonb,
-  true, 0, 'EGP', true, 1
-)
-ON CONFLICT (id) DO UPDATE SET
-  category_id = EXCLUDED.category_id,
-  name = EXCLUDED.name,
-  tagline = EXCLUDED.tagline,
-  description = EXCLUDED.description,
-  emoji = EXCLUDED.emoji,
-  occasion = EXCLUDED.occasion,
-  default_effect = EXCLUDED.default_effect,
-  page_bg = EXCLUDED.page_bg,
-  primary_color = EXCLUDED.primary_color,
-  accent_color = EXCLUDED.accent_color,
-  soft_color = EXCLUDED.soft_color,
-  closed_cta = EXCLUDED.closed_cta,
-  stage_hint = EXCLUDED.stage_hint,
-  features = EXCLUDED.features,
-  default_config = EXCLUDED.default_config,
-  is_free = EXCLUDED.is_free,
-  price_cents = EXCLUDED.price_cents,
-  currency = EXCLUDED.currency,
-  is_active = EXCLUDED.is_active,
-  sort_order = EXCLUDED.sort_order,
-  updated_at = now();
+VALUES
+  (
+    'birthday',
+    (SELECT id FROM public.template_categories WHERE slug = 'birthday'),
+    'مفاجأة عيد الميلاد',
+    'مقدمة سينمائية، معرض صور، وشموع',
+    'تجربة عيد ميلاد كاملة: مقدمة باسم صاحب الهدية، معرض صور متحرك، تهنئة شخصية، مؤثرات احتفالية، ومفاجأة أخيرة تفاعلية.',
+    '🎂', 'عيد ميلاد', 'confetti',
+    'linear-gradient(165deg,#FFD1E3 0%,#FFE9A8 58%,#D9FF4F 135%)',
+    '#FF5A36', '#FFB8D1', '#FFF6FB',
+    'افتح مفاجأة عيد ميلادك', 'اتنقل بين المشاهد ودوس على الشموع',
+    '["مقدمة سينمائية بالاسم","معرض صور متحرك","شموع بتفاعل حقيقي","مفاجأة أخيرة"]'::jsonb,
+    true, 0, 'EGP', true, 1
+  ),
+  (
+    'letter',
+    (SELECT id FROM public.template_categories WHERE slug = 'letters'),
+    'رسالة إليك',
+    'ظرف أنيق ورسالة بتتفتح تدريجيًا',
+    'ظرف رقمي بتصميم راقٍ، حركة فتح سلسة، ورسالة تخرج وتنكشف تدريجيًا مع توقيع وصورة اختيارية.',
+    '💌', 'حب واهتمام', 'hearts',
+    'linear-gradient(165deg,#F1E6FF 0%,#FFE3EE 55%,#FFF3D4 130%)',
+    '#D6336C', '#C9B8FF', '#FFF7FB',
+    'افتح رسالتك', 'دوس على الظرف وكمّل فتح الرسالة',
+    '["ظرف بتصميم أنيق","فتح تدريجي للرسالة","توقيع وصورة","خاتمة بقلوب"]'::jsonb,
+    true, 0, 'EGP', true, 2
+  ),
+  (
+    'memories',
+    (SELECT id FROM public.template_categories WHERE slug = 'memories'),
+    'ذكرياتنا',
+    'ألبوم صور وخط زمني للحظاتكم',
+    'خط زمني تفاعلي للذكريات، كل محطة فيها تاريخ وعنوان ووصف وصورة، ومشهد ختامي برسالة شخصية.',
+    '📸', 'مناسبة خاصة', 'stars',
+    'linear-gradient(165deg,#DCEFFF 0%,#DDF6E7 55%,#F6F1E7 130%)',
+    '#0F766E', '#9FD8FF', '#F4FBF8',
+    'افتح ألبوم ذكرياتنا', 'تنقّل عبر المحطات الزمنية',
+    '["خط زمني للذكريات","تاريخ وعنوان ووصف لكل صورة","ألبوم صور","مشهد ختامي"]'::jsonb,
+    true, 0, 'EGP', true, 3
+  ),
+  (
+    'challenge',
+    (SELECT id FROM public.template_categories WHERE slug = 'games'),
+    'تحدي أعز صديق',
+    '10 أسئلة ونتيجة متحركة',
+    'لعبة أسئلة تفاعلية من 10 أسئلة بإجابات قابلة للتخصيص، مؤشر تقدم، وشاشة نتائج متحركة مع رسالة ختامية.',
+    '🧩', 'للأصحاب', 'confetti',
+    'linear-gradient(165deg,#E7FFB0 0%,#D9C6FF 55%,#FFD1BD 130%)',
+    '#6D28D9', '#D9FF4F', '#FAF7FF',
+    'ابدأ تحدي أعز صديق', 'جاوب على 10 أسئلة وشوف نتيجتك',
+    '["10 أسئلة تفاعلية","إجابات قابلة للتخصيص","مؤشر تقدم","شاشة نتائج متحركة"]'::jsonb,
+    true, 0, 'EGP', true, 4
+  ),
+  (
+    'surprise',
+    (SELECT id FROM public.template_categories WHERE slug = 'general'),
+    'افتح هديتك',
+    'صندوق بيفتح تدريجيًا ومفاجأة إضافية',
+    'صندوق هدية تفاعلي بحركة فتح على مراحل، ظهور الصورة والرسالة، ومفاجأة إضافية اختيارية في النهاية.',
+    '🎁', 'مفاجأة', 'confetti',
+    'linear-gradient(165deg,#C9B8FF 0%,#F6F1E7 52%,#FFD1BD 135%)',
+    '#FF5A36', '#D9FF4F', '#FFFFFF',
+    'افتح هديتك', 'دوس على الصندوق وافتحه على مراحل',
+    '["فتح تدريجي للصندوق","ظهور صورة ورسالة","مفاجأة إضافية اختيارية","لحظة احتفال أخيرة"]'::jsonb,
+    true, 0, 'EGP', true, 5
+  )
+ON CONFLICT (id) DO NOTHING;
 
 -- 2.8 Gifts & Customizations (extends existing public.gifts without data loss)
 CREATE TABLE IF NOT EXISTS public.gifts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   token text NOT NULL UNIQUE,
-  template text NOT NULL DEFAULT 'christmas',
+  template text NOT NULL DEFAULT 'surprise',
   config jsonb,
   recipient_name text NOT NULL,
   sender_name text NOT NULL,
@@ -255,10 +286,17 @@ ALTER TABLE public.gifts ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT '
 ALTER TABLE public.gifts ADD COLUMN IF NOT EXISTS published_at timestamptz DEFAULT now();
 ALTER TABLE public.gifts ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
--- All legacy template keys are normalized to the current Christmas Magic template.
+-- Safely map any legacy template keys in existing rows before adding the FK.
 UPDATE public.gifts
-SET template = 'christmas'
-WHERE template IS DISTINCT FROM 'christmas';
+SET template = CASE template
+  WHEN 'love' THEN 'letter'
+  WHEN 'thanks' THEN 'memories'
+  WHEN 'success' THEN 'challenge'
+  WHEN 'celebration' THEN 'birthday'
+  WHEN 'classic' THEN 'surprise'
+  ELSE template
+END
+WHERE template IN ('love', 'thanks', 'success', 'celebration', 'classic');
 
 DO $$
 BEGIN
@@ -336,7 +374,7 @@ SELECT
 FROM public.gifts g
 ON CONFLICT (token) DO NOTHING;
 
--- 2.10 Media Assets (الصور المرفوعة عبر Catbox API مع منع إعادة الرفع بالـ SHA-256)
+-- 2.10 Media Assets (Supabase Storage; Catbox rows retained for legacy links only)
 CREATE TABLE IF NOT EXISTS public.media_assets (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
@@ -1166,7 +1204,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.gift_links TO authenticated;
 GRANT ALL ON public.gift_links TO service_role;
 
 REVOKE ALL ON public.media_assets FROM anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.media_assets TO authenticated;
+-- Image metadata and signed-object paths are written only by the authorized backend.
+GRANT SELECT ON public.media_assets TO authenticated;
 GRANT ALL ON public.media_assets TO service_role;
 
 REVOKE ALL ON public.orders FROM anon, authenticated;
@@ -1191,12 +1230,36 @@ GRANT EXECUTE ON FUNCTION public.open_gift_by_token(text) TO anon, authenticated
 REVOKE ALL ON FUNCTION public.react_to_gift_by_token(text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.react_to_gift_by_token(text, text, text) TO anon, authenticated, service_role;
 
+-- Christmas Magic catalog release (legacy gifts and rows preserved).
+INSERT INTO public.template_categories (slug, name_ar, description, icon, sort_order, is_active)
+VALUES ('christmas', 'سحر الكريسماس', 'ليلة شتوية تفاعلية ورسالة سانتا ومفاجأة خاصة.', '🎄', 0, true)
+ON CONFLICT (slug) DO NOTHING;
 
--- -----------------------------------------------------------------------------
--- 8. Catalog cleanup — FAROHAA currently ships only Christmas Magic
--- -----------------------------------------------------------------------------
-UPDATE public.gifts SET template = 'christmas' WHERE template <> 'christmas';
-DELETE FROM public.templates WHERE id <> 'christmas';
-DELETE FROM public.template_categories WHERE slug <> 'seasonal';
+INSERT INTO public.templates (
+  id, category_id, name, tagline, description, emoji, occasion, default_effect,
+  page_bg, primary_color, accent_color, soft_color, closed_cta, stage_hint,
+  features, default_config, is_free, price_cents, currency, is_active, sort_order
+) VALUES (
+  'christmas',
+  (SELECT id FROM public.template_categories WHERE slug = 'christmas'),
+  'سحر الكريسماس',
+  'Christmas Magic · ليلة مليانة مفاجآت',
+  'ليلة شتوية سينمائية: شجرة مضيئة، رسالة من سانتا، صندوق ثلاثي الأبعاد، وأمنية للسنة الجديدة.',
+  '🎄', 'الكريسماس', 'stars',
+  'linear-gradient(155deg,#edf2e7 0%,#f6f1e7 55%,#eadcf6 100%)',
+  '#FF5A36', '#D9FF4F', '#F6F1E7',
+  'افتح مفاجأتك', 'اكتشف رسالة سانتا، ثم افتح هديتك وأضئ أمنيتك',
+  '["ليلة ثلجية وشجرة مضيئة","ظرف سانتا التفاعلي","صندوق مفاجأة ثلاثي الأبعاد","أمنية السنة الجديدة"]'::jsonb,
+  '{"christmasMessage":"","newYearWish":"","closing":"","photoUrl":"","photos":[]}'::jsonb,
+  true, 0, 'EGP', true, 0
+)
+ON CONFLICT (id) DO UPDATE
+SET is_active = true, is_free = true, price_cents = 0, sort_order = 0;
+
+-- Retire only the old built-in templates from NEW gift selection, not published gifts.
+-- Existing commercial/third-party rows are untouched.
+UPDATE public.templates SET is_active = false
+WHERE id IN ('birthday','letter','memories','challenge','surprise','love','thanks','success','classic','celebration')
+  AND is_free = true AND is_active = true;
 
 COMMIT;

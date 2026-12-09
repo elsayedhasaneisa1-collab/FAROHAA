@@ -14,11 +14,21 @@ export const contentType = "image/png";
 const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
 
 const OG_BACKGROUND: Record<string, string> = {
-  christmas: "#0B241C",
+  christmas: "#e8eee3",
+  birthday: "#FFD1E3",
+  letter: "#F1E6FF",
+  memories: "#DDF6E7",
+  challenge: "#E7FFB0",
+  surprise: "#D9CFFB",
 };
 
 const HIGHLIGHT: Record<string, string> = {
-  christmas: "سحر الكريسماس 🎄",
+  christmas: "سحر الكريسماس",
+  birthday: "مفاجأة عيد ميلاد!",
+  letter: "رسالة إليك",
+  memories: "ألبوم لحظاتنا!",
+  challenge: "تحدي أعز صديق!",
+  surprise: "افتح هديتك!",
 };
 
 const findGift = getPublishedGiftByToken;

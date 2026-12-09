@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   commercialLibraries,
@@ -7,12 +7,10 @@ import {
   gifts,
   orderItems,
   orders,
-  templateCategories,
-  templates,
   userEntitlements,
   type Gift,
 } from "@/db/schema";
-import { TEMPLATES, isTemplateId, type EffectId, type GiftTemplate } from "@/lib/templates";
+import { TEMPLATES, type GiftTemplate } from "@/lib/templates";
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 
@@ -24,57 +22,9 @@ export async function getAppOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-/**
- * Fetches active template definitions from PostgreSQL/Supabase and maps them onto the
- * existing GiftTemplate shape used by GiftBuilder. Falls back to TEMPLATES only if the
- * catalog table has not been seeded yet.
- */
+/** Code-first free catalog: no Supabase SQL/seed is required for template availability. */
 export async function getActiveTemplates(): Promise<GiftTemplate[]> {
-  try {
-    const rows = await db
-      .select({
-        template: templates,
-        categoryName: templateCategories.nameAr,
-      })
-      .from(templates)
-      .leftJoin(templateCategories, eq(templates.categoryId, templateCategories.id))
-      .where(eq(templates.isActive, true))
-      .orderBy(asc(templates.sortOrder), asc(templates.createdAt));
-
-    if (rows.length === 0) return TEMPLATES;
-
-    const validEffects = new Set<EffectId>(["confetti", "hearts", "stars"]);
-    const mapped: GiftTemplate[] = [];
-
-    for (const { template: row } of rows) {
-      if (!isTemplateId(row.id)) continue;
-      const fallback = TEMPLATES.find((t) => t.id === row.id);
-      const effect: EffectId = validEffects.has(row.defaultEffect as EffectId)
-        ? (row.defaultEffect as EffectId)
-        : (fallback?.effect ?? "confetti");
-
-      mapped.push({
-        id: row.id,
-        name: row.name || fallback?.name || row.id,
-        tagline: row.tagline || fallback?.tagline || "",
-        description: row.description || fallback?.description || "",
-        emoji: row.emoji || fallback?.emoji || "🎁",
-        occasion: row.occasion || fallback?.occasion || "مفاجأة",
-        effect,
-        pageBg: row.pageBg || fallback?.pageBg || "#F6F1E7",
-        primary: row.primaryColor || fallback?.primary || "#FF5A36",
-        accent: row.accentColor || fallback?.accent || "#D9FF4F",
-        soft: row.softColor || fallback?.soft || "#FFFFFF",
-        features: Array.isArray(row.features) && row.features.length > 0 ? row.features : (fallback?.features ?? []),
-        closedCta: row.closedCta || fallback?.closedCta || "افتح هديتك",
-        stageHint: row.stageHint || fallback?.stageHint || "دوس على الهدية",
-      });
-    }
-
-    return mapped.length > 0 ? mapped : TEMPLATES;
-  } catch {
-    return TEMPLATES;
-  }
+  return TEMPLATES;
 }
 
 /**

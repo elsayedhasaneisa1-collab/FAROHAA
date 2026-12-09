@@ -37,14 +37,20 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient | nul
  * Bypasses RLS — use strictly in trusted server handlers after explicit authorization checks.
  */
 export function createSupabaseAdminClient(): SupabaseClient | null {
-  const config = getSupabasePublicConfig();
+  const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const serviceKey = getSupabaseServiceRoleKey();
-  if (!config || !serviceKey) return null;
+  if (!url || !serviceKey) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  } catch {
+    return null;
+  }
 
-  return createClient(config.url, serviceKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
+  return createClient(url, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(20_000) }),
     },
   });
 }

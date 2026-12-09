@@ -138,10 +138,10 @@ export function WavyBall() {
   }
 
   return (
-    <div
-      className={`wavy-host pointer-events-none fixed left-0 top-[74px] z-30 lg:top-[88px] ${tucked ? "-translate-x-[76%]" : "-translate-x-1/2"}`}
-      aria-hidden={false}
-    >
+    <div className="pointer-events-none fixed inset-x-0 -top-1.5 z-30 h-[260px] overflow-hidden sm:h-[300px] lg:top-2 lg:h-[330px]">
+      <div
+        className={`wavy-host pointer-events-none absolute left-0 top-20 ${tucked ? "-translate-x-[76%]" : "-translate-x-1/2"}`}
+      >
       <button
         ref={ballRef}
         type="button"
@@ -166,6 +166,7 @@ export function WavyBall() {
           </svg>
         </span>
       </button>
+      </div>
     </div>
   );
 }

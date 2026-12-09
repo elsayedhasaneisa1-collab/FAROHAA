@@ -41,8 +41,8 @@ export function RotatingWords({ words, className = "" }: { words: string[]; clas
   }, [words.length]);
 
   return (
-    <span className={`relative inline-flex overflow-hidden px-3 py-1 align-middle ${className}`} aria-live="polite">
-      <span key={index} className="word-in">{words[index]}</span>
+    <span className={`relative inline-flex min-w-0 items-center justify-center overflow-hidden px-2 py-1 align-middle ${className}`} aria-live="polite">
+      <span key={index} className="word-in whitespace-nowrap">{words[index]}</span>
     </span>
   );
 }

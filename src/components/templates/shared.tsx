@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Loader2, Upload } from "lucide-react";
 import { Burst } from "@/components/motion";
+import { prepareImageForUpload } from "@/lib/prepare-image";
 
 export type TplProps = {
   recipient: string;
@@ -125,7 +126,7 @@ export function Photo({
 }
 
 const ALLOWED_CLIENT_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/avif"]);
-const MAX_CLIENT_BYTES = 10 * 1024 * 1024;
+const MAX_CLIENT_BYTES = 8 * 1024 * 1024;
 
 export type UploadPurpose =
   | "gift_photo"
@@ -148,6 +149,7 @@ export function UploadImage({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -156,19 +158,23 @@ export function UploadImage({
       return;
     }
     if (file.size > MAX_CLIENT_BYTES) {
-      setError("أقصى حجم 10MB");
+      setError("أقصى حجم 8MB");
       return;
     }
     setBusy(true);
     setError("");
+    setSaved("");
     try {
+      const optimized = await prepareImageForUpload(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", optimized);
       form.append("purpose", purpose);
       const res = await fetch("/api/upload", { method: "POST", body: form });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string; sizeBytes?: number; deduplicated?: boolean };
       if (!res.ok || !data.url) throw new Error(data.error || "فشل الرفع");
       onUploaded(data.url);
+      const ratio = data.sizeBytes ? Math.max(0, Math.round((1 - data.sizeBytes / file.size) * 100)) : 0;
+      setSaved(data.deduplicated ? "نفس الصورة محفوظة بالفعل — بدون رفع جديد ✓" : ratio > 0 ? `اتحفظت الصورة بحجم أقل ${ratio}% ✓` : "اتحفظت على Supabase Storage ✓");
     } catch (e) {
       setError(e instanceof Error ? e.message : "فشل الرفع");
     } finally {
@@ -194,6 +200,7 @@ export function UploadImage({
         />
       </label>
       {error ? <p role="alert" className="max-w-full whitespace-normal break-words text-xs font-bold leading-5 text-flame">{error}</p> : null}
+      {saved ? <p role="status" className="text-xs font-semibold leading-5 text-ink-soft">{saved}</p> : <p className="text-[10px] leading-5 text-muted">ضغط تلقائي · حتى 8MB · الصور المتحركة تتحول لصورة ثابتة</p>}
     </div>
   );
 }

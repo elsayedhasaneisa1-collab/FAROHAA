@@ -14,9 +14,10 @@ import {
   type GiftStatus,
 } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { extractMediaUrlsFromConfig } from "@/lib/media-urls";
+import { extractMediaUrlsFromConfig } from "@/lib/media-storage";
 import { GIFT_EFFECTS, OCCASIONS, REACTIONS, isTemplateId } from "@/lib/gifts";
-import type { GiftConfig } from "@/lib/templates";
+import { TEMPLATES, type GiftConfig } from "@/lib/templates";
+import { ensureCodeTemplateRegistered } from "@/lib/template-catalog";
 
 type Result = { ok: true; id?: string; token?: string } | { ok: false; error: string };
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -35,7 +36,7 @@ function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-/** Accepts http(s) image URLs (including hosted CDN links) or legacy local /api/media paths. */
+/** Accepts http(s) URLs (including Catbox CDN links) or legacy local /api/media paths only. */
 function safeMediaUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const v = value.trim();
@@ -63,36 +64,95 @@ function sanitizeConfig(template: string, raw: unknown): GiftConfig {
   const input = (raw ?? {}) as Record<string, unknown>;
   const config: GiftConfig = {};
 
-  // Shared image field (box reveal / letter photo).
+  const age = Math.round(Number(input.age));
+  if (Number.isFinite(age) && age >= 1) config.age = Math.min(120, age);
+
   const photoUrl = safeMediaUrl(input.photoUrl);
   if (photoUrl) config.photoUrl = photoUrl;
 
+  const headline = cleanText(input.headline, 90);
+  if (headline) config.headline = headline;
+
   if (template === "christmas") {
-    const letterTitle = cleanText(input.letterTitle, 80);
-    if (letterTitle) config.letterTitle = letterTitle;
-
-    const signature = cleanText(input.signature, 80);
-    if (signature) config.signature = signature;
-
-    const giftMessage = cleanText(input.giftMessage, 400);
-    if (giftMessage) config.giftMessage = giftMessage;
-
-    const newYearWish = cleanText(input.newYearWish, 500);
+    const christmasMessage = cleanText(input.christmasMessage, 900);
+    const newYearWish = cleanText(input.newYearWish, 400);
+    const closing = cleanText(input.closing, 180);
+    if (christmasMessage) config.christmasMessage = christmasMessage;
     if (newYearWish) config.newYearWish = newYearWish;
+    if (closing) config.closing = closing;
+    if (Array.isArray(input.photos)) {
+      config.photos = input.photos.slice(0, 3).map((p, i) => {
+        const item = (p ?? {}) as Record<string, unknown>;
+        return { id: `p_${i}`, url: safeMediaUrl(item.url) ?? "", caption: cleanText(item.caption, 60) };
+      }).filter((photo) => photo.url);
+    }
+  }
 
+  if (template === "birthday") {
+    const greeting = cleanText(input.greeting, 600);
+    if (greeting) config.greeting = greeting;
+    const finalSurprise = cleanText(input.finalSurprise, 300);
+    if (finalSurprise) config.finalSurprise = finalSurprise;
     if (Array.isArray(input.photos)) {
       config.photos = input.photos
+        .slice(0, 12)
+        .map((p, i) => {
+          const item = (p ?? {}) as Record<string, unknown>;
+          return { id: `p_${i}`, url: safeMediaUrl(item.url) ?? "", caption: cleanText(item.caption, 60) };
+        })
+        .filter((p) => p.url);
+    }
+  }
+
+  if (template === "letter") {
+    const letterTitle = cleanText(input.letterTitle, 80);
+    if (letterTitle) config.letterTitle = letterTitle;
+    const signature = cleanText(input.signature, 80);
+    if (signature) config.signature = signature;
+  }
+
+  if (template === "memories") {
+    const closing = cleanText(input.closing, 600);
+    if (closing) config.closing = closing;
+    if (Array.isArray(input.memories)) {
+      config.memories = input.memories
         .slice(0, 8)
-        .map((photo, i) => {
-          const item = (photo ?? {}) as Record<string, unknown>;
+        .map((m, i) => {
+          const item = (m ?? {}) as Record<string, unknown>;
           return {
-            id: typeof item.id === "string" && item.id ? item.id.slice(0, 60) : `xmas_p_${i}`,
-            url: safeMediaUrl(item.url) ?? "",
-            caption: cleanText(item.caption, 60),
+            id: `m_${i}`,
+            date: cleanText(item.date, 40),
+            title: cleanText(item.title, 90),
+            description: cleanText(item.description, 500),
+            photo: safeMediaUrl(item.photo) ?? "",
           };
         })
-        .filter((photo) => photo.url);
+        .filter((m) => m.title || m.description || m.photo);
     }
+  }
+
+  if (template === "challenge") {
+    const closing = cleanText(input.closing, 600);
+    if (closing) config.closing = closing;
+    if (Array.isArray(input.questions)) {
+      config.questions = input.questions.slice(0, 10).map((q, i) => {
+        const item = (q ?? {}) as Record<string, unknown>;
+        const options = Array.isArray(item.options) ? item.options.map((o) => cleanText(o, 120)).slice(0, 4) : [];
+        while (options.length < 4) options.push("");
+        const answer = Number(item.answer);
+        return {
+          id: `q_${i}`,
+          q: cleanText(item.q, 160) || `سؤال ${i + 1}`,
+          options,
+          answer: Number.isInteger(answer) ? Math.min(3, Math.max(0, answer)) : 0,
+        };
+      });
+    }
+  }
+
+  if (template === "surprise") {
+    const extraSurprise = cleanText(input.extraSurprise, 400);
+    if (extraSurprise) config.extraSurprise = extraSurprise;
   }
 
   return config;
@@ -122,36 +182,27 @@ function parseUnlockAt(raw: unknown): { ok: true; date: Date | null } | { ok: fa
   return { ok: true, date };
 }
 
-/**
- * Verifies the user is permitted to use the requested template.
- * The shipped catalog is code-defined and free; if the optional Supabase
- * `templates` catalog table has not been migrated/seeded yet, built-in templates
- * remain usable so running supabase/schema.sql is not required to create gifts.
- */
+/** Verifies the user is permitted to use the requested template (free, admin, or active entitlement). */
 async function canUseTemplate(userId: string, userRole: string, templateId: string): Promise<boolean> {
-  if (isTemplateId(templateId)) return true;
-  try {
-    const [tpl] = await db
-      .select({ id: templates.id, isFree: templates.isFree, isActive: templates.isActive })
-      .from(templates)
-      .where(eq(templates.id, templateId))
-      .limit(1);
+  if (TEMPLATES.some((item) => item.id === templateId)) return true;
+  const [tpl] = await db
+    .select({ id: templates.id, isFree: templates.isFree, isActive: templates.isActive })
+    .from(templates)
+    .where(eq(templates.id, templateId))
+    .limit(1);
 
-    if (!tpl) return false;
-    if (!tpl.isActive && userRole !== "admin") return false;
-    if (tpl.isFree || userRole === "admin") return true;
+  if (!tpl) return isTemplateId(templateId);
+  if (!tpl.isActive && userRole !== "admin") return false;
+  if (tpl.isFree || userRole === "admin") return true;
 
-    const [entitlement] = await db
-      .select({ expiresAt: userEntitlements.expiresAt })
-      .from(userEntitlements)
-      .where(and(eq(userEntitlements.userId, userId), eq(userEntitlements.templateId, templateId)))
-      .limit(1);
+  const [entitlement] = await db
+    .select({ expiresAt: userEntitlements.expiresAt })
+    .from(userEntitlements)
+    .where(and(eq(userEntitlements.userId, userId), eq(userEntitlements.templateId, templateId)))
+    .limit(1);
 
-    if (!entitlement) return false;
-    return !entitlement.expiresAt || entitlement.expiresAt.getTime() > Date.now();
-  } catch {
-    return false;
-  }
+  if (!entitlement) return false;
+  return !entitlement.expiresAt || entitlement.expiresAt.getTime() > Date.now();
 }
 
 export async function createGiftAction(input: {
@@ -170,7 +221,10 @@ export async function createGiftAction(input: {
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "سجّل دخول الأول عشان تبعت هديتك." };
 
-  const template = isTemplateId(input?.template) ? input.template : "christmas";
+  const template = input?.template ?? TEMPLATES[0].id;
+  if (!TEMPLATES.some((item) => item.id === template)) {
+    return { ok: false, error: "القالب غير متاح للاختيار حالياً." };
+  }
   if (!(await canUseTemplate(user.id, user.role, template))) {
     return { ok: false, error: "لا تملك صلاحية استخدام هذا القالب." };
   }
@@ -214,6 +268,7 @@ export async function createGiftAction(input: {
   const token = randomBytes(24).toString("base64url");
   const now = new Date();
 
+  await ensureCodeTemplateRegistered(template);
   const created = await db.transaction(async (tx) => {
     const [inserted] = await tx
       .insert(gifts)
@@ -247,7 +302,7 @@ export async function createGiftAction(input: {
       })
       .onConflictDoNothing({ target: giftLinks.token });
 
-    // Attach any unlinked media assets uploaded by this user that appear in config.
+    // Attach any unlinked user-owned media assets uploaded by this user that appear in config.
     const referencedUrls = extractMediaUrlsFromConfig(config);
     if (referencedUrls.length > 0) {
       await tx

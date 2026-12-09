@@ -20,6 +20,7 @@ export type MediaPurpose =
   | "template_cover"
   | "library_asset"
   | "avatar";
+// catbox is retained ONLY for existing hosted links; all new images use Supabase Storage.
 export type MediaProvider = "supabase" | "catbox" | "external" | "legacy_local";
 export type OrderStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
 export type LicenseType = "personal" | "commercial" | "enterprise";
@@ -162,7 +163,7 @@ export const gifts = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     libraryId: uuid("library_id").references(() => commercialLibraries.id, { onDelete: "set null" }),
     token: text("token").notNull().unique(),
-    template: text("template").notNull().default("christmas"),
+    template: text("template").notNull().default("surprise"),
     config: jsonb("config").$type<GiftConfig>(),
     recipientName: text("recipient_name").notNull(),
     senderName: text("sender_name").notNull(),

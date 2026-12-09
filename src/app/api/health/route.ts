@@ -1,3 +1,4 @@
+import { isStorageConfigured } from "@/lib/media-storage";
 import { sql } from "drizzle-orm";
 import { db, isSupabaseDatabaseUrl } from "@/db";
 import { getGoogleAuthMode } from "@/lib/google-oauth";
@@ -15,6 +16,8 @@ export async function GET() {
       auth: isSupabaseAuthEnabled() ? "supabase-auth" : "session",
       googleAuth: getGoogleAuthMode(),
       imageHost: "supabase-storage",
+      storageConfigured: isStorageConfigured(),
+      templateCatalog: "code",
     });
   } catch {
     return Response.json({ ok: false }, { status: 500 });
