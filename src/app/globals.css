@@ -59,7 +59,8 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    overflow-x: clip;
+    /* Hard fallback for older iOS/Safari that lack overflow: clip support. */
+    overflow-x: hidden;
     overscroll-behavior-x: none;
     max-width: 100%;
     -webkit-text-size-adjust: 100%;
@@ -74,8 +75,24 @@
     -webkit-font-smoothing: antialiased;
     width: 100%;
     max-width: 100%;
-    overflow-x: clip;
+    overflow-x: hidden;
     overscroll-behavior-x: none;
+  }
+
+  /* Modern engines: clip prevents scroll chaining without creating a scroll container
+     (so position: sticky keeps working for the header/dashboard nav). */
+  @supports (overflow: clip) {
+    html,
+    body {
+      overflow-x: clip;
+    }
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
   }
 
   ::selection {

@@ -20,7 +20,7 @@ export type MediaPurpose =
   | "template_cover"
   | "library_asset"
   | "avatar";
-export type MediaProvider = "catbox" | "external" | "legacy_local";
+export type MediaProvider = "supabase" | "catbox" | "external" | "legacy_local";
 export type OrderStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
 export type LicenseType = "personal" | "commercial" | "enterprise";
 
@@ -220,7 +220,7 @@ export const mediaAssets = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     giftId: uuid("gift_id").references(() => gifts.id, { onDelete: "set null" }),
     libraryId: uuid("library_id").references(() => commercialLibraries.id, { onDelete: "set null" }),
-    provider: text("provider").$type<MediaProvider>().notNull().default("catbox"),
+    provider: text("provider").$type<MediaProvider>().notNull().default("supabase"),
     providerFileKey: text("provider_file_key").notNull().default(""),
     url: text("url").notNull(),
     sha256Hash: text("sha256_hash").notNull(),

@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { mediaAssets } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { CatboxUploadError, deleteUserMediaAsset, uploadAndRecordImage } from "@/lib/catbox";
+import { ImageValidationError } from "@/lib/image-validate";
+import { deleteUserMediaAsset, uploadAndRecordImage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -36,9 +37,9 @@ export async function GET() {
 }
 
 /**
- * Server-side unified image upload endpoint backed by Catbox API.
- * Validates file type/signature/size, deduplicates via SHA-256, and records the
- * resulting URL in PostgreSQL/Supabase (public.media_assets).
+ * Server-side unified image upload endpoint.
+ * Validates + compresses the image, stores it in Supabase Storage when configured
+ * (local /api/media fallback in dev), deduplicates by SHA-256, and records the URL.
  */
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -63,14 +64,7 @@ export async function POST(request: Request) {
   const libraryId = typeof form.get("libraryId") === "string" ? String(form.get("libraryId")) : null;
 
   try {
-    const result = await uploadAndRecordImage({
-      userId: user.id,
-      file,
-      purpose,
-      giftId,
-      libraryId,
-    });
-
+    const result = await uploadAndRecordImage({ userId: user.id, file, purpose, giftId, libraryId });
     return NextResponse.json({
       ok: true,
       id: result.id,
@@ -82,7 +76,7 @@ export async function POST(request: Request) {
       deduplicated: result.deduplicated,
     });
   } catch (error) {
-    if (error instanceof CatboxUploadError) {
+    if (error instanceof ImageValidationError) {
       return NextResponse.json({ ok: false, error: error.message, code: error.code }, { status: error.status });
     }
     return NextResponse.json(
@@ -92,7 +86,7 @@ export async function POST(request: Request) {
   }
 }
 
-/** Soft-deletes an image owned by the authenticated user (and deletes from Catbox if userhash is set and unreferenced). */
+/** Soft-deletes an image owned by the authenticated user (and removes the stored object when possible). */
 export async function DELETE(request: Request) {
   const user = await getCurrentUser();
   if (!user) {

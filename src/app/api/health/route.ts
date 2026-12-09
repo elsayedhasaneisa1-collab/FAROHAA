@@ -14,7 +14,7 @@ export async function GET() {
       supabase: isSupabaseConfigured(),
       auth: isSupabaseAuthEnabled() ? "supabase-auth" : "session",
       googleAuth: getGoogleAuthMode(),
-      imageHost: "catbox",
+      imageHost: "supabase-storage",
     });
   } catch {
     return Response.json({ ok: false }, { status: 500 });

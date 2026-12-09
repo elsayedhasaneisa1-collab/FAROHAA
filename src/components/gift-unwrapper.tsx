@@ -8,6 +8,7 @@ import { Burst } from "@/components/motion";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
 import { TemplateRuntime } from "@/components/templates/registry";
+import { GiftShare } from "@/components/gift-share";
 import { Logo } from "@/components/ui";
 import { playSound } from "@/lib/sound";
 import { REACTIONS } from "@/lib/gifts";
@@ -237,6 +238,7 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
               extraUrl={surprise.surpriseUrl || undefined}
             />
 
+            <GiftShare recipient={gift.recipientName} />
             <ReactionPanel token={gift.token} senderName={gift.senderName} />
 
             <div className="mt-8 flex flex-wrap justify-center gap-3">

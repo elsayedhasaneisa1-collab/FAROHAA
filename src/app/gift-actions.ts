@@ -14,7 +14,7 @@ import {
   type GiftStatus,
 } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { extractMediaUrlsFromConfig } from "@/lib/catbox";
+import { extractMediaUrlsFromConfig } from "@/lib/media-urls";
 import { GIFT_EFFECTS, OCCASIONS, REACTIONS, isTemplateId } from "@/lib/gifts";
 import type { GiftConfig } from "@/lib/templates";
 
@@ -35,7 +35,7 @@ function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-/** Accepts http(s) URLs (including Catbox CDN links) or legacy local /api/media paths only. */
+/** Accepts http(s) image URLs (including hosted CDN links) or legacy local /api/media paths. */
 function safeMediaUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const v = value.trim();
@@ -122,26 +122,36 @@ function parseUnlockAt(raw: unknown): { ok: true; date: Date | null } | { ok: fa
   return { ok: true, date };
 }
 
-/** Verifies the user is permitted to use the requested template (free, admin, or active entitlement). */
+/**
+ * Verifies the user is permitted to use the requested template.
+ * The shipped catalog is code-defined and free; if the optional Supabase
+ * `templates` catalog table has not been migrated/seeded yet, built-in templates
+ * remain usable so running supabase/schema.sql is not required to create gifts.
+ */
 async function canUseTemplate(userId: string, userRole: string, templateId: string): Promise<boolean> {
-  const [tpl] = await db
-    .select({ id: templates.id, isFree: templates.isFree, isActive: templates.isActive })
-    .from(templates)
-    .where(eq(templates.id, templateId))
-    .limit(1);
+  if (isTemplateId(templateId)) return true;
+  try {
+    const [tpl] = await db
+      .select({ id: templates.id, isFree: templates.isFree, isActive: templates.isActive })
+      .from(templates)
+      .where(eq(templates.id, templateId))
+      .limit(1);
 
-  if (!tpl) return isTemplateId(templateId);
-  if (!tpl.isActive && userRole !== "admin") return false;
-  if (tpl.isFree || userRole === "admin") return true;
+    if (!tpl) return false;
+    if (!tpl.isActive && userRole !== "admin") return false;
+    if (tpl.isFree || userRole === "admin") return true;
 
-  const [entitlement] = await db
-    .select({ expiresAt: userEntitlements.expiresAt })
-    .from(userEntitlements)
-    .where(and(eq(userEntitlements.userId, userId), eq(userEntitlements.templateId, templateId)))
-    .limit(1);
+    const [entitlement] = await db
+      .select({ expiresAt: userEntitlements.expiresAt })
+      .from(userEntitlements)
+      .where(and(eq(userEntitlements.userId, userId), eq(userEntitlements.templateId, templateId)))
+      .limit(1);
 
-  if (!entitlement) return false;
-  return !entitlement.expiresAt || entitlement.expiresAt.getTime() > Date.now();
+    if (!entitlement) return false;
+    return !entitlement.expiresAt || entitlement.expiresAt.getTime() > Date.now();
+  } catch {
+    return false;
+  }
 }
 
 export async function createGiftAction(input: {
@@ -237,7 +247,7 @@ export async function createGiftAction(input: {
       })
       .onConflictDoNothing({ target: giftLinks.token });
 
-    // Attach any unlinked Catbox media assets uploaded by this user that appear in config.
+    // Attach any unlinked media assets uploaded by this user that appear in config.
     const referencedUrls = extractMediaUrlsFromConfig(config);
     if (referencedUrls.length > 0) {
       await tx
