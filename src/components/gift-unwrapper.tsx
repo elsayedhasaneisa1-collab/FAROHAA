@@ -11,7 +11,7 @@ import { TemplateRuntime } from "@/components/templates/registry";
 import { Logo } from "@/components/ui";
 import { playSound } from "@/lib/sound";
 import { REACTIONS } from "@/lib/gifts";
-import { getTemplate, type EffectId, type GiftConfig } from "@/lib/templates";
+import { getTemplate, type EffectId, type GiftConfig, type GiftTemplate } from "@/lib/templates";
 
 type GiftPayload = {
   token: string;
@@ -118,8 +118,8 @@ function ReactionPanel({ token, senderName }: { token: string; senderName: strin
   );
 }
 
-export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
-  const template = getTemplate(gift.template);
+export function GiftUnwrapper({ gift, template: templateProp }: { gift: GiftPayload; template?: GiftTemplate }) {
+  const template = templateProp ?? getTemplate(gift.template);
   const unlockMs = gift.unlockAt ? new Date(gift.unlockAt).getTime() : 0;
   const [now, setNow] = useState<number | null>(null);
   const [stage, setStage] = useState<"idle" | "opening" | "open">("idle");

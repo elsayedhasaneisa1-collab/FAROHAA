@@ -32,7 +32,8 @@ export type GiftConfig = {
 };
 
 export type GiftTemplate = {
-  id: TemplateId;
+  /** Canonical ids are listed in TemplateId; the database catalog may add more (string). */
+  id: string;
   name: string;
   tagline: string;
   description: string;
@@ -152,7 +153,7 @@ export const DEFAULT_MEMORIES: MemoryItem[] = [
   { id: "m3", date: "لحظة فخر", title: "لما حققنا حلمنا", description: "وقفنا جنب بعض في لحظة نجاح كبيرة، وفخور بيك يا أغلى صاحب.", photo: "" },
 ];
 
-export function defaultConfig(id: TemplateId): GiftConfig {
+export function defaultConfig(id: string): GiftConfig {
   switch (id) {
     case "birthday":
       return { age: 25, photos: [], greeting: "", finalSurprise: "" };
@@ -162,7 +163,7 @@ export function defaultConfig(id: TemplateId): GiftConfig {
       return { memories: DEFAULT_MEMORIES.map((m) => ({ ...m })), closing: "" };
     case "challenge":
       return { questions: DEFAULT_QUIZ.map((q) => ({ ...q, options: [...q.options] })), closing: "" };
-    case "surprise":
+    default:
       return { photoUrl: "", extraSurprise: "" };
   }
 }
@@ -184,6 +185,11 @@ export function getTemplate(id: string | null | undefined): GiftTemplate {
 
 export function isTemplateId(value: unknown): value is TemplateId {
   return typeof value === "string" && TEMPLATES.some((template) => template.id === value);
+}
+
+/** True for canonical ids and for legacy ids that are mapped to a canonical template. */
+export function isKnownTemplateId(value: unknown): value is string {
+  return typeof value === "string" && (TEMPLATES.some((template) => template.id === value) || value in LEGACY_ALIAS);
 }
 
 export function uid(prefix = "id"): string {

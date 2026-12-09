@@ -40,7 +40,7 @@ export default async function SiteOpenGraph() {
             overflow: "hidden",
           }}
         >
-          <img src={art} width={552} height={492} />
+          <img src={art} width={552} height={492} alt="" />
         </div>
 
         {/* Copy column, anchored to the right for RTL reading */}

@@ -36,10 +36,19 @@ function StepTitle({ n, tone, children }: { n: number; tone: string; children: R
   );
 }
 
-export function GiftBuilder({ sender, origin }: { sender: string; origin: string }) {
+export function GiftBuilder({
+  sender,
+  origin,
+  templates = TEMPLATES,
+}: {
+  sender: string;
+  origin: string;
+  /** Catalog from the database (falls back to the built-in list). */
+  templates?: GiftTemplate[];
+}) {
   const router = useRouter();
-  const [templateId, setTemplateId] = useState<GiftTemplate["id"]>("birthday");
-  const template = TEMPLATES.find((t) => t.id === templateId) ?? TEMPLATES[0];
+  const [templateId, setTemplateId] = useState<string>("birthday");
+  const template = templates.find((t) => t.id === templateId) ?? templates[0];
 
   const [config, setConfig] = useState<GiftConfig>(() => defaultConfig("birthday"));
   const [recipientName, setRecipientName] = useState("");
@@ -63,8 +72,8 @@ export function GiftBuilder({ sender, origin }: { sender: string; origin: string
   const unlockLabel = unlockAt ? dateFormat.format(new Date(unlockAt)) : "";
   const messageMeta = MESSAGE_META[templateId] ?? MESSAGE_META.birthday;
 
-  function selectTemplate(id: GiftTemplate["id"]) {
-    const next = TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
+  function selectTemplate(id: string) {
+    const next = templates.find((t) => t.id === id) ?? templates[0];
     setTemplateId(id);
     setOccasion(next.occasion);
     setEffect(next.effect);
@@ -206,7 +215,7 @@ export function GiftBuilder({ sender, origin }: { sender: string; origin: string
       {/* Template gallery */}
       <section>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-          {TEMPLATES.map((item) => {
+          {templates.map((item) => {
             const selected = item.id === templateId;
             return (
               <button

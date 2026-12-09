@@ -5,7 +5,7 @@ import { gifts } from "@/db/schema";
 import { isGiftLocked } from "@/lib/gift-rows";
 import { OG, loadDataUrl, loadOgFonts, type OgFont } from "@/lib/og-assets";
 import { arabicLine, chip, stickerText } from "@/lib/og-ui";
-import { getTemplate } from "@/lib/templates";
+import { getTemplateById } from "@/lib/template-catalog";
 
 // Only public-safe fields are drawn here. The private message is never part of the image.
 export const dynamic = "force-dynamic";
@@ -55,7 +55,7 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
   const [fonts, gift] = await Promise.all([loadOgFonts(), findGift(token)]);
   if (!gift) return fallbackImage(fonts);
 
-  const template = getTemplate(gift.template);
+  const template = await getTemplateById(gift.template);
   const locked = isGiftLocked(gift);
   const when = gift.unlockAt ? dateFormat.format(gift.unlockAt).replace(/[‎‏]/g, "") : "";
   const background = OG_BACKGROUND[template.id] ?? OG.lilac;
@@ -63,7 +63,9 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
   const highlightBg = locked ? OG.lime : template.primary;
   // Pre-rasterized template sticker (emoji artwork) avoids a gray fallback box that next/og draws
   // when color emoji are shaped together with the custom Arabic TTF fonts.
-  const badge = await loadDataUrl(`images/badge-${template.id}.png`, "image/png");
+  const badge = await loadDataUrl(`images/badge-${template.id}.png`, "image/png").catch(() =>
+    loadDataUrl("images/badge-surprise.png", "image/png"),
+  );
 
   return new ImageResponse(
     (
@@ -103,7 +105,8 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
 
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             {arabicLine(`يا ${gift.recipientName}،`, { fontFamily: "Readex Pro", fontWeight: 700, fontSize: gift.recipientName.length > 9 ? 68 : 82, lineHeight: 1.18 })}
-            <div style={{ display: "flex", marginTop: 26 }}>{stickerText([highlight], highlightBg, 52)}</div>
+            {/* Dynamic text uses Readex Pro: Lalezar fails to shape some Arabic words (e.g. "ذكريات"). */}
+            <div style={{ display: "flex", marginTop: 26 }}>{stickerText([highlight], highlightBg, 46, { family: "Readex Pro", weight: 700 })}</div>
             <div style={{ display: "flex", marginTop: 26 }}>
               {arabicLine(`بمناسبة ${gift.occasion}`, { fontFamily: "Readex Pro", fontWeight: 700, fontSize: 30, lineHeight: 1.4, color: OG.inkSoft })}
             </div>

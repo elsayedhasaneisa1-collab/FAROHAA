@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { gifts } from "@/db/schema";
+import { gifts, templates } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { GIFT_EFFECTS, OCCASIONS, REACTIONS, isTemplateId } from "@/lib/gifts";
 import type { GiftConfig } from "@/lib/templates";
@@ -21,6 +21,22 @@ function refresh() {
 
 function cleanText(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/** Resolves the template id against the database catalog (active rows), then the static catalog. */
+async function resolveTemplateId(value: unknown): Promise<string> {
+  if (typeof value !== "string" || !/^[a-z0-9_-]{2,40}$/.test(value)) return "surprise";
+  try {
+    const [row] = await db
+      .select({ id: templates.id })
+      .from(templates)
+      .where(and(eq(templates.id, value), eq(templates.isActive, true)))
+      .limit(1);
+    if (row) return row.id;
+  } catch {
+    // templates table not migrated yet → static catalog
+  }
+  return isTemplateId(value) ? value : "surprise";
 }
 
 /** Accepts http(s) URLs or locally uploaded /uploads files only. */
@@ -133,7 +149,7 @@ export async function createGiftAction(input: {
   const user = await getCurrentUser();
   if (!user) return { ok: false, error: "سجّل دخول الأول عشان تبعت هديتك." };
 
-  const template = isTemplateId(input?.template) ? input.template : "surprise";
+  const template = await resolveTemplateId(input?.template);
   const effect = GIFT_EFFECTS.some((e) => e.id === input?.effect) ? String(input.effect) : "confetti";
   const recipientName = String(input?.recipientName ?? "").trim().slice(0, 60);
   const senderName = String(input?.senderName ?? "").trim().slice(0, 60);

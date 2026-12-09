@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { gifts } from "@/db/schema";
 import { GiftUnwrapper } from "@/components/gift-unwrapper";
 import { isGiftLocked } from "@/lib/gift-rows";
-import { getTemplate } from "@/lib/templates";
+import { getTemplateById } from "@/lib/template-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +30,7 @@ async function findGift(token: string) {
 export async function generateViewport({ params }: { params: Promise<{ token: string }> }): Promise<Viewport> {
   const { token } = await params;
   const gift = await findGift(token);
-  return { themeColor: gift ? getTemplate(gift.template).primary : "#F6F1E7" };
+  return { themeColor: gift ? (await getTemplateById(gift.template)).primary : "#F6F1E7" };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   // Titles and descriptions are safe to share publicly: the private message is never included.
   const locked = isGiftLocked(gift);
   const when = gift.unlockAt ? unlockFormat.format(gift.unlockAt) : "";
-  const template = getTemplate(gift.template);
+  const template = await getTemplateById(gift.template);
   const title = locked
     ? `هديتك لسه بتتغلّف يا ${gift.recipientName} ⏳`
     : `${template.emoji} ${template.name} لـ ${gift.recipientName} من ${gift.senderName}`;
@@ -77,10 +77,12 @@ export default async function GiftPage({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const gift = await findGift(token);
   if (!gift) notFound();
+  const template = await getTemplateById(gift.template);
 
   // Only non-secret fields are sent before opening; the message arrives via openGiftAction.
   return (
     <GiftUnwrapper
+      template={template}
       gift={{
         token: gift.token,
         template: gift.template,
