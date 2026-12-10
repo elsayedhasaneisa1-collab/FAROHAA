@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet, noimageindex" };
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Product images, design files and payment receipts are uploaded via server actions.
+    serverActions: { bodySizeLimit: "25mb" },
+  },
   images: {
     remotePatterns: [
       {
@@ -20,6 +24,9 @@ const nextConfig: NextConfig = {
       { source: "/dashboard/:path*", headers: [NOINDEX] },
       { source: "/api/:path*", headers: [NOINDEX] },
       { source: "/auth/:path*", headers: [NOINDEX] },
+      { source: "/seller/:path*", headers: [NOINDEX] },
+      { source: "/orders/:path*", headers: [NOINDEX] },
+      { source: "/owner/:path*", headers: [NOINDEX] },
       { source: "/offline", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       {
         source: "/sw.js",

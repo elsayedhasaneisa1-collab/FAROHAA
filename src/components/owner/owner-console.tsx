@@ -132,9 +132,14 @@ export function OwnerConsole({
           <h1 className="mt-3 font-display text-[clamp(2.2rem,5vw,3.6rem)] leading-tight">لوحة تحكم المالك — FAROHAA</h1>
           <p className="mt-1 font-bold text-ink-soft">إحصائيات حقيقية من قاعدة البيانات + إدارة المستخدمين والقوالب والمواقع.</p>
         </div>
-        <Link href="/" className="btn btn-white btn-sm">
-          <ExternalLink className="size-4" /> عرض الموقع
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/owner/market" className="btn btn-lime btn-sm">
+            <ShieldCheck className="size-4" /> إدارة السوق والبائعين والأرباح
+          </Link>
+          <Link href="/" className="btn btn-white btn-sm">
+            <ExternalLink className="size-4" /> عرض الموقع
+          </Link>
+        </div>
       </header>
 
       <nav className="mt-7 flex max-w-full gap-2 overflow-x-auto overscroll-x-contain pb-1" aria-label="أقسام لوحة المالك">

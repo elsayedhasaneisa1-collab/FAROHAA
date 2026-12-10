@@ -21,7 +21,7 @@ export type MediaPurpose =
   | "library_asset"
   | "avatar";
 export type MediaProvider = "supabase" | "catbox" | "external" | "legacy_local";
-export type OrderStatus = "pending" | "paid" | "failed" | "cancelled" | "refunded";
+export type OrderStatus = "pending" | "under_review" | "paid" | "completed" | "failed" | "cancelled" | "refunded";
 export type LicenseType = "personal" | "commercial" | "enterprise";
 
 export const users = pgTable(
@@ -256,6 +256,15 @@ export const orders = pgTable(
     paymentProvider: text("payment_provider").notNull().default(""),
     paymentReference: text("payment_reference").notNull().default(""),
     metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    // Marketplace extensions (nullable / defaulted to preserve existing rows).
+    couponId: uuid("coupon_id"),
+    couponCode: text("coupon_code").notNull().default(""),
+    paymentProofUrl: text("payment_proof_url").notNull().default(""),
+    paymentSubmittedAt: timestamp("payment_submitted_at", { withTimezone: true }),
+    buyerNote: text("buyer_note").notNull().default(""),
+    adminNote: text("admin_note").notNull().default(""),
+    reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -281,9 +290,24 @@ export const orderItems = pgTable(
     quantity: integer("quantity").notNull().default(1),
     unitPriceCents: integer("unit_price_cents").notNull().default(0),
     totalCents: integer("total_cents").notNull().default(0),
+    // Marketplace extensions.
+    productId: uuid("product_id"),
+    sellerId: uuid("seller_id"),
+    storeId: uuid("store_id"),
+    discountCents: integer("discount_cents").notNull().default(0),
+    paidCents: integer("paid_cents").notNull().default(0),
+    commissionRateBps: integer("commission_rate_bps").notNull().default(0),
+    platformFeeCents: integer("platform_fee_cents").notNull().default(0),
+    sellerNetCents: integer("seller_net_cents").notNull().default(0),
+    customization: jsonb("customization").$type<Record<string, unknown>>().notNull().default({}),
+    fulfillmentStatus: text("fulfillment_status").$type<"pending" | "delivered">().notNull().default("pending"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("order_items_order_idx").on(table.orderId)],
+  (table) => [
+    index("order_items_order_idx").on(table.orderId),
+    index("order_items_seller_idx").on(table.sellerId, table.createdAt),
+    index("order_items_product_idx").on(table.productId),
+  ],
 );
 
 export const userEntitlements = pgTable(
@@ -347,3 +371,287 @@ export const platformSettings = pgTable("platform_settings", {
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type PlatformSetting = typeof platformSettings.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Multi-vendor marketplace (sellers, stores, products, finance, coupons).
+// All money values are integer cents (piasters). Commission rates are basis
+// points (1500 = 15%). Balances are ONLY mutated by server code in transactions.
+// ---------------------------------------------------------------------------
+
+export type ApplicationStatus = "pending" | "approved" | "rejected";
+export type SellerStatus = "active" | "suspended";
+export type ProductStatus = "draft" | "pending" | "approved" | "rejected" | "paused";
+export type CommissionStatus = "pending" | "available" | "reversed";
+export type WithdrawalStatus = "pending" | "approved" | "paid" | "rejected";
+export type WalletBucket = "pending" | "available" | "reserved" | "withdrawn";
+export type CouponScope = "platform" | "seller";
+export type DiscountType = "percent" | "fixed";
+
+export const productCategories = pgTable(
+  "product_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull().unique(),
+    nameAr: text("name_ar").notNull(),
+    icon: text("icon").notNull().default("🎁"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("product_categories_active_idx").on(table.isActive, table.sortOrder)],
+);
+
+export const sellerApplications = pgTable(
+  "seller_applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    storeName: text("store_name").notNull(),
+    storeSlug: text("store_slug").notNull(),
+    phone: text("phone").notNull().default(""),
+    description: text("description").notNull().default(""),
+    portfolioUrl: text("portfolio_url").notNull().default(""),
+    status: text("status").$type<ApplicationStatus>().notNull().default("pending"),
+    reviewNote: text("review_note").notNull().default(""),
+    reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("seller_applications_user_idx").on(table.userId, table.createdAt),
+    index("seller_applications_status_idx").on(table.status, table.createdAt),
+  ],
+);
+
+export const sellers = pgTable(
+  "sellers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().unique().references(() => users.id, { onDelete: "restrict" }),
+    applicationId: uuid("application_id").references(() => sellerApplications.id, { onDelete: "set null" }),
+    status: text("status").$type<SellerStatus>().notNull().default("active"),
+    /** NULL = use the platform default commission. */
+    commissionRateBps: integer("commission_rate_bps"),
+    payoutMethod: text("payout_method").notNull().default(""),
+    payoutDetails: text("payout_details").notNull().default(""),
+    suspendedReason: text("suspended_reason").notNull().default(""),
+    approvedAt: timestamp("approved_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("sellers_status_idx").on(table.status)],
+);
+
+export const stores = pgTable(
+  "stores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sellerId: uuid("seller_id").notNull().unique().references(() => sellers.id, { onDelete: "cascade" }),
+    slug: text("slug").notNull().unique(),
+    name: text("name").notNull(),
+    logoUrl: text("logo_url").notNull().default(""),
+    bannerUrl: text("banner_url").notNull().default(""),
+    description: text("description").notNull().default(""),
+    status: text("status").$type<SellerStatus>().notNull().default("active"),
+    ratingAvg: integer("rating_avg_x100").notNull().default(0),
+    ratingCount: integer("rating_count").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("stores_status_idx").on(table.status)],
+);
+
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sellerId: uuid("seller_id").notNull().references(() => sellers.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id").references(() => productCategories.id, { onDelete: "set null" }),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    occasion: text("occasion").notNull().default("مناسبة خاصة"),
+    features: jsonb("features").$type<string[]>().notNull().default([]),
+    images: jsonb("images").$type<string[]>().notNull().default([]),
+    designFiles: jsonb("design_files").$type<string[]>().notNull().default([]),
+    previewVideoUrl: text("preview_video_url").notNull().default(""),
+    /** Built-in interactive template the buyer customizes (see src/lib/templates.ts). */
+    baseTemplate: text("base_template").notNull().default("royal"),
+    priceCents: integer("price_cents").notNull(),
+    salePriceCents: integer("sale_price_cents"),
+    saleStartsAt: timestamp("sale_starts_at", { withTimezone: true }),
+    saleEndsAt: timestamp("sale_ends_at", { withTimezone: true }),
+    currency: text("currency").notNull().default("EGP"),
+    status: text("status").$type<ProductStatus>().notNull().default("pending"),
+    rejectionReason: text("rejection_reason").notNull().default(""),
+    salesCount: integer("sales_count").notNull().default(0),
+    ratingAvg: integer("rating_avg_x100").notNull().default(0),
+    ratingCount: integer("rating_count").notNull().default(0),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("products_seller_idx").on(table.sellerId, table.createdAt),
+    index("products_store_idx").on(table.storeId),
+    index("products_status_idx").on(table.status, table.createdAt),
+    index("products_category_idx").on(table.categoryId),
+    index("products_occasion_idx").on(table.occasion),
+  ],
+);
+
+export const commissions = pgTable(
+  "commissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderItemId: uuid("order_item_id").notNull().unique().references(() => orderItems.id, { onDelete: "restrict" }),
+    orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "restrict" }),
+    sellerId: uuid("seller_id").notNull().references(() => sellers.id, { onDelete: "restrict" }),
+    grossCents: integer("gross_cents").notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    paidCents: integer("paid_cents").notNull(),
+    rateBps: integer("rate_bps").notNull(),
+    platformFeeCents: integer("platform_fee_cents").notNull(),
+    sellerEarningCents: integer("seller_earning_cents").notNull(),
+    status: text("status").$type<CommissionStatus>().notNull().default("pending"),
+    availableAt: timestamp("available_at", { withTimezone: true }).notNull(),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("commissions_seller_idx").on(table.sellerId, table.createdAt),
+    index("commissions_status_idx").on(table.status, table.availableAt),
+    index("commissions_order_idx").on(table.orderId),
+  ],
+);
+
+export const sellerWallets = pgTable("seller_wallets", {
+  sellerId: uuid("seller_id").primaryKey().references(() => sellers.id, { onDelete: "restrict" }),
+  pendingCents: integer("pending_cents").notNull().default(0),
+  availableCents: integer("available_cents").notNull().default(0),
+  reservedCents: integer("reserved_cents").notNull().default(0),
+  withdrawnCents: integer("withdrawn_cents").notNull().default(0),
+  lifetimeEarningsCents: integer("lifetime_earnings_cents").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const walletTransactions = pgTable(
+  "wallet_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sellerId: uuid("seller_id").notNull().references(() => sellers.id, { onDelete: "restrict" }),
+    type: text("type").notNull(),
+    bucket: text("bucket").$type<WalletBucket>().notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    balanceAfterCents: integer("balance_after_cents").notNull(),
+    referenceType: text("reference_type").notNull().default(""),
+    referenceId: text("reference_id").notNull().default(""),
+    note: text("note").notNull().default(""),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("wallet_transactions_seller_idx").on(table.sellerId, table.createdAt),
+    index("wallet_transactions_ref_idx").on(table.referenceType, table.referenceId),
+  ],
+);
+
+export const withdrawalRequests = pgTable(
+  "withdrawal_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sellerId: uuid("seller_id").notNull().references(() => sellers.id, { onDelete: "restrict" }),
+    amountCents: integer("amount_cents").notNull(),
+    method: text("method").notNull(),
+    details: text("details").notNull(),
+    status: text("status").$type<WithdrawalStatus>().notNull().default("pending"),
+    adminNote: text("admin_note").notNull().default(""),
+    transferReference: text("transfer_reference").notNull().default(""),
+    reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("withdrawal_requests_seller_idx").on(table.sellerId, table.createdAt),
+    index("withdrawal_requests_status_idx").on(table.status, table.createdAt),
+  ],
+);
+
+export const coupons = pgTable(
+  "coupons",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    code: text("code").notNull().unique(),
+    scope: text("scope").$type<CouponScope>().notNull().default("platform"),
+    sellerId: uuid("seller_id").references(() => sellers.id, { onDelete: "cascade" }),
+    discountType: text("discount_type").$type<DiscountType>().notNull().default("percent"),
+    /** percent: 1..100, fixed: cents */
+    value: integer("value").notNull(),
+    minOrderCents: integer("min_order_cents").notNull().default(0),
+    maxDiscountCents: integer("max_discount_cents"),
+    productIds: jsonb("product_ids").$type<string[]>().notNull().default([]),
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    maxUses: integer("max_uses"),
+    maxUsesPerUser: integer("max_uses_per_user").notNull().default(1),
+    usedCount: integer("used_count").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("coupons_seller_idx").on(table.sellerId),
+    index("coupons_active_idx").on(table.isActive, table.expiresAt),
+  ],
+);
+
+export const couponUsages = pgTable(
+  "coupon_usages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    couponId: uuid("coupon_id").notNull().references(() => coupons.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "cascade" }),
+    discountCents: integer("discount_cents").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("coupon_usages_coupon_order_uidx").on(table.couponId, table.orderId),
+    index("coupon_usages_user_idx").on(table.couponId, table.userId),
+  ],
+);
+
+export const productReviews = pgTable(
+  "product_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    productId: uuid("product_id").notNull().references(() => products.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id").notNull().references(() => stores.id, { onDelete: "cascade" }),
+    sellerId: uuid("seller_id").notNull().references(() => sellers.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    orderItemId: uuid("order_item_id").notNull().unique().references(() => orderItems.id, { onDelete: "cascade" }),
+    rating: integer("rating").notNull(),
+    comment: text("comment").notNull().default(""),
+    isVisible: boolean("is_visible").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("product_reviews_product_idx").on(table.productId, table.createdAt),
+    index("product_reviews_seller_idx").on(table.sellerId),
+  ],
+);
+
+export type ProductCategory = typeof productCategories.$inferSelect;
+export type SellerApplication = typeof sellerApplications.$inferSelect;
+export type Seller = typeof sellers.$inferSelect;
+export type Store = typeof stores.$inferSelect;
+export type Product = typeof products.$inferSelect;
+export type Commission = typeof commissions.$inferSelect;
+export type SellerWallet = typeof sellerWallets.$inferSelect;
+export type WalletTransaction = typeof walletTransactions.$inferSelect;
+export type WithdrawalRequest = typeof withdrawalRequests.$inferSelect;
+export type Coupon = typeof coupons.$inferSelect;
+export type CouponUsage = typeof couponUsages.$inferSelect;
+export type ProductReview = typeof productReviews.$inferSelect;

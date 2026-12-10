@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Gift, LayoutDashboard, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { Gift, LayoutDashboard, LogOut, Plus, ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import { logOutAction } from "@/app/actions";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
@@ -12,9 +12,11 @@ const NAV = [
   { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/dashboard/gifts", label: "هداياي", icon: Gift },
   { href: "/dashboard/new", label: "اعمل هدية", icon: Plus },
+  { href: "/dashboard/purchases", label: "مشترياتي", icon: ShoppingBag },
+  { href: "/marketplace", label: "سوق الهدايا", icon: Store },
 ];
 
-export function DashboardNav({ userName, email, isOwner = false }: { userName: string; email: string; isOwner?: boolean }) {
+export function DashboardNav({ userName, email, isOwner = false, isSeller = false }: { userName: string; email: string; isOwner?: boolean; isSeller?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -46,6 +48,11 @@ export function DashboardNav({ userName, email, isOwner = false }: { userName: s
           );
         })}
       </nav>
+
+      <Link href={isSeller ? "/seller" : "/sell"} className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink bg-peach px-4 py-3 font-bold transition hover:-translate-y-0.5">
+        <Store className="size-5" />
+        <span>{isSeller ? "لوحة البائع" : "افتح متجرك"}</span>
+      </Link>
 
       {isOwner ? (
         <Link href="/owner" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink bg-ink px-4 py-3 font-bold text-paper transition hover:-translate-y-0.5" title="لوحة المالك">
