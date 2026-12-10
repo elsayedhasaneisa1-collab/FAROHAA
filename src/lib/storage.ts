@@ -71,14 +71,51 @@ async function ensureBucket(bucket: string): Promise<boolean> {
   return bucketReady.get(bucket) as Promise<boolean>;
 }
 
+/** Validates a "bucket/object/path" storage key against traversal and unexpected buckets. */
+export function parseSafeStorageKey(raw: string): { bucket: string; key: string; fullKey: string } | null {
+  const trimmed = (raw || "").trim();
+  if (!trimmed || trimmed.length > 600 || trimmed.includes("..") || trimmed.includes("\\") || trimmed.includes("\0")) {
+    return null;
+  }
+  const [bucket, ...rest] = trimmed.split("/");
+  const key = rest.join("/");
+  if (!bucket || !key || key.startsWith("/") || key.includes("//")) return null;
+  if (bucket !== MEDIA_BUCKET && bucket !== PROOFS_BUCKET) return null;
+  if (!/^[A-Za-z0-9._/-]+$/.test(key)) return null;
+  return { bucket, key, fullKey: `${bucket}/${key}` };
+}
+
+/**
+ * Extracts a "bucket/path" storage key from either a raw key ("farha-media/private/...")
+ * or a proxy URL ("/api/media/file?key=farha-media%2Fprivate%2F...").
+ */
+export function extractStorageKey(urlOrKey: string): string | null {
+  const raw = (urlOrKey || "").trim();
+  if (!raw) return null;
+  if (raw.startsWith("/api/media/file?")) {
+    try {
+      const parsed = new URL(raw, "http://localhost");
+      const keyParam = parsed.searchParams.get("key") ?? "";
+      return parseSafeStorageKey(keyParam)?.fullKey ?? null;
+    } catch {
+      return null;
+    }
+  }
+  if (!raw.startsWith("/") && !/^https?:\/\//i.test(raw)) {
+    return parseSafeStorageKey(raw)?.fullKey ?? null;
+  }
+  return null;
+}
+
 /** Signed URL for a private object (default 60s). Server-only. */
 export async function createSignedStorageUrl(fileKey: string, ttlSeconds = 60): Promise<string | null> {
+  const parsed = parseSafeStorageKey(fileKey);
+  if (!parsed) return null;
   const admin = createSupabaseAdminClient();
   if (!admin) return null;
-  const [bucket, ...rest] = fileKey.split("/");
-  const key = rest.join("/");
-  if (!bucket || !key) return null;
-  const { data, error } = await admin.storage.from(bucket).createSignedUrl(key, Math.min(Math.max(ttlSeconds, 10), 3600));
+  const { data, error } = await admin.storage
+    .from(parsed.bucket)
+    .createSignedUrl(parsed.key, Math.min(Math.max(ttlSeconds, 10), 3600));
   return error || !data ? null : data.signedUrl;
 }
 
@@ -140,7 +177,7 @@ async function persistSupabase(buffer: Buffer, ext: string, hash: string, userId
   const key = `${prefix}${userId}/${new Date().getFullYear()}/${String(new Date().getMonth() + 1).padStart(2, "0")}/${fileName}`;
   const { error } = await admin.storage
     .from(bucket)
-    .upload(key, new Uint8Array(buffer), { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: false, cacheControl: "private, max-age=31536000" });
+    .upload(key, new Uint8Array(buffer), { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: false, cacheControl: "31536000" });
 
   if (error && !/already exists|duplicate/i.test(error.message)) {
     // Bucket/policy issue: let the caller fall back to local storage.
@@ -174,11 +211,12 @@ export async function uploadAndRecordImage(params: {
   const validated = validateImageBuffer(originalBuffer, params.file.type, params.file.name);
   const compressed = await compressImage(originalBuffer, validated);
 
-  // Reuse the user's existing active asset for identical bytes (no duplicate storage row/upload).
+  // Reuse the user's existing active asset for identical bytes AND same purpose
+  // (so a public preview image never collides with a private paid design file or proof).
   const [existing] = await db
     .select()
     .from(mediaAssets)
-    .where(and(eq(mediaAssets.userId, params.userId), eq(mediaAssets.sha256Hash, compressed.sha256Hash)))
+    .where(and(eq(mediaAssets.userId, params.userId), eq(mediaAssets.sha256Hash, compressed.sha256Hash), eq(mediaAssets.purpose, purpose)))
     .limit(1);
 
   if (existing && existing.status === "active") {
@@ -244,6 +282,11 @@ export async function uploadAndRecordImage(params: {
     (await db
       .select()
       .from(mediaAssets)
+      .where(and(eq(mediaAssets.userId, params.userId), eq(mediaAssets.sha256Hash, compressed.sha256Hash), eq(mediaAssets.purpose, purpose)))
+      .limit(1))[0] ??
+    (await db
+      .select()
+      .from(mediaAssets)
       .where(and(eq(mediaAssets.userId, params.userId), eq(mediaAssets.sha256Hash, compressed.sha256Hash)))
       .limit(1))[0];
 
@@ -278,10 +321,10 @@ export async function deleteUserMediaAsset(userId: string, assetId: string): Pro
     if (asset.provider === "supabase" && asset.providerFileKey) {
       const admin = createSupabaseAdminClient();
       if (admin) {
-        const [bucketName, ...objectParts] = asset.providerFileKey.split("/");
-    const removeFrom = objectParts.length ? bucketName : MEDIA_BUCKET;
-    const removeKey = objectParts.length ? objectParts.join("/") : asset.providerFileKey;
-    const { error } = await admin.storage.from(removeFrom).remove([removeKey]);
+        const parsed = parseSafeStorageKey(asset.providerFileKey);
+        const removeFrom = parsed ? parsed.bucket : MEDIA_BUCKET;
+        const removeKey = parsed ? parsed.key : asset.providerFileKey;
+        const { error } = await admin.storage.from(removeFrom).remove([removeKey]);
         remoteDeleted = !error;
       }
     } else if (asset.providerFileKey && /^[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/i.test(asset.providerFileKey)) {

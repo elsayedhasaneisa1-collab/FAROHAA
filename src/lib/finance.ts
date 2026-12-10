@@ -4,11 +4,13 @@ import {
   auditLogs,
   commissions,
   coupons,
+  customerWalletTransactions,
   orderItems,
   orders,
   products,
   sellerWallets,
   sellerWalletTransactions,
+  wallets,
   withdrawalRequests,
   type WalletBucket,
 } from "@/db/schema";
@@ -164,6 +166,39 @@ export async function refundOrder(orderId: string, actorId: string, note: string
     for (const item of items) {
       if (item.productId) {
         await tx.update(products).set({ salesCount: sql`GREATEST(${products.salesCount} - ${item.quantity}, 0)` }).where(eq(products.id, item.productId));
+      }
+    }
+    // If the buyer paid from the internal wallet, refund their balance atomically and append a ledger entry.
+    if (order.paymentProvider === "wallet" && order.totalCents > 0) {
+      const buyerId = order.buyerId ?? order.userId;
+      const refundRef = `REFUND:${order.id}`;
+      const [alreadyRefunded] = await tx
+        .select({ id: customerWalletTransactions.id })
+        .from(customerWalletTransactions)
+        .where(eq(customerWalletTransactions.reference, refundRef))
+        .limit(1);
+      if (!alreadyRefunded) {
+        const refundAmount = (order.totalCents / 100).toFixed(2);
+        await tx.insert(wallets).values({ userId: buyerId }).onConflictDoNothing();
+        const [updatedWallet] = await tx
+          .update(wallets)
+          .set({
+            balance: sql`${wallets.balance} + ${refundAmount}::numeric`,
+            version: sql`${wallets.version} + 1`,
+            updatedAt: new Date(),
+          })
+          .where(eq(wallets.userId, buyerId))
+          .returning({ balance: wallets.balance });
+        if (!updatedWallet) throw new FinanceError("تعذر استرداد المبلغ إلى محفظة العميل");
+        await tx.insert(customerWalletTransactions).values({
+          userId: buyerId,
+          type: "refund",
+          amount: refundAmount,
+          balanceAfter: updatedWallet.balance,
+          reference: refundRef,
+          note: `استرداد الطلب ${order.orderNumber}: ${note}`.slice(0, 300),
+          createdBy: actorId,
+        });
       }
     }
     await tx.update(orders).set({ status: "refunded", adminNote: note, reviewedBy: actorId, reviewedAt: new Date(), updatedAt: new Date() }).where(eq(orders.id, orderId));

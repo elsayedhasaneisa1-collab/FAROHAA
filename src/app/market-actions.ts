@@ -30,6 +30,7 @@ import {
   slugify,
   UUID_RE,
 } from "@/lib/marketplace";
+import { safeDashboardDestination } from "@/lib/safe-navigation";
 import { uploadAndRecordImage } from "@/lib/storage";
 import { defaultConfig, isTemplateId } from "@/lib/templates";
 
@@ -98,7 +99,7 @@ async function loadPurchasable(productId: string) {
     .where(eq(products.id, productId))
     .limit(1);
   if (!row) return null;
-  if (row.product.status !== "approved" || row.product.deletedAt) return null;
+  if (row.product.status !== "approved" || !row.product.isActive || row.product.deletedAt) return null;
   if (row.store.status !== "active" || row.seller.status !== "active") return null;
   return row;
 }
@@ -134,7 +135,8 @@ function newOrderNumber(): string {
 
 export async function createOrderAction(fd: FormData): Promise<void> {
   const productId = str(fd, "productId", 40);
-  const backTo = str(fd, "back", 200) || "/marketplace";
+  const rawBack = str(fd, "back", 200);
+  const backTo = rawBack ? safeDashboardDestination(rawBack) : "/marketplace";
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(backTo)}`);
 
@@ -165,6 +167,9 @@ export async function createOrderAction(fd: FormData): Promise<void> {
       .values({
         orderNumber,
         userId: user.id,
+        buyerId: user.id,
+        productId: row.product.id,
+        pricePaid: (split.paid / 100).toFixed(2),
         status: "pending",
         subtotalCents: split.unit,
         discountCents: split.discount,
@@ -232,7 +237,7 @@ export async function submitPaymentAction(fd: FormData): Promise<void> {
   const file = fd.get("receipt");
   if (file instanceof File && file.size > 0) {
     try {
-      const uploaded = await uploadAndRecordImage({ userId: user.id, file, purpose: "library_asset" });
+      const uploaded = await uploadAndRecordImage({ userId: user.id, file, purpose: "payment_proof" });
       proofUrl = uploaded.url;
     } catch (e) {
       redirect(withMsg(path, "err", e instanceof Error ? e.message : "تعذر رفع الإيصال."));
@@ -293,7 +298,13 @@ export async function customizeGiftAction(fd: FormData): Promise<void> {
   const config = {
     ...defaultConfig(template),
     ...(headline ? { headline } : {}),
-    ...(images[0] ? { photoUrl: images[0], photos: images.map((url, i) => ({ id: `p${i}`, url })) } : {}),
+    ...(images[0]
+      ? {
+          photoUrl: images[0],
+          photos: images.map((url, i) => ({ id: `p${i}`, url })),
+          gallery: images.map((url, i) => ({ id: `g${i}`, url })),
+        }
+      : {}),
     signature: senderName,
   };
   const customization = { recipientName, senderName, message, headline };

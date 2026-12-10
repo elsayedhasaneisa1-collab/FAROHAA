@@ -1,10 +1,32 @@
 import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Lalezar, Readex_Pro } from "next/font/google";
 import type { ReactNode } from "react";
 import { PwaRegister } from "@/components/pwa";
 import { SoundProvider } from "@/components/sound-provider";
 import { WavyBall } from "@/components/wavy-ball";
 import { getAppOrigin } from "@/lib/queries";
 import "./globals.css";
+
+const lalezar = Lalezar({
+  weight: "400",
+  subsets: ["arabic", "latin"],
+  display: "swap",
+  variable: "--font-lalezar",
+});
+
+const readexPro = Readex_Pro({
+  weight: ["300", "400", "500", "600", "700"],
+  subsets: ["arabic", "latin"],
+  display: "swap",
+  variable: "--font-readex",
+});
+
+const bricolage = Bricolage_Grotesque({
+  weight: ["500", "600", "700", "800"],
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-bricolage",
+});
 
 const TITLE = "فرحة ديجيتال | هدايا رقمية شخصية مجاناً";
 const DESCRIPTION =
@@ -45,18 +67,17 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className="overflow-x-clip">
+    <html
+      lang="ar"
+      dir="rtl"
+      className={`overflow-x-clip ${lalezar.variable} ${readexPro.variable} ${bricolage.variable}`}
+    >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* This root layout intentionally applies the brand fonts across every App Router page. */}
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500..800&family=Lalezar&family=Readex+Pro:wght@300..700&display=swap" />
         <noscript>
           <style>{".reveal{opacity:1!important;transform:none!important}"}</style>
         </noscript>
       </head>
-      <body className="min-h-screen w-full overflow-x-clip antialiased">
+      <body className="min-h-screen w-full overflow-x-clip font-sans antialiased">
         <SoundProvider />
         <PwaRegister />
         <WavyBall />

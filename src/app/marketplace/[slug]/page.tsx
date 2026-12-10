@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -71,6 +72,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
   const video = p.previewVideoUrl ? embedUrl(p.previewVideoUrl) : null;
   const template = getTemplate(p.baseTemplate);
   const back = `/marketplace/${p.slug}`;
+  const isOwnProduct = Boolean(user && seller.userId === user.id);
+  const idempotencyKey = randomUUID();
 
   return (
     <>
@@ -164,27 +167,43 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
                 <p className="mt-2 flex items-center gap-2 text-sm font-bold text-flame"><CalendarClock className="size-4" /> العرض ينتهي {formatDateAr(p.saleEndsAt)}</p>
               ) : null}
               <p className="mt-1 text-sm font-bold text-muted">{p.salesCount} عملية شراء</p>
-              <div className="mt-5">
-                <BuyWithWallet
-                  productId={p.id}
-                  slug={p.slug}
-                  priceLabel={price === 0 ? "مجاناً" : formatMoney(price, p.currency)}
-                  balance={wallet.balance}
-                  isLoggedIn={Boolean(user) && seller.userId !== user?.id}
-                />
-              </div>
-              <details className="mt-4 rounded-2xl border-2 border-dashed border-ink bg-paper p-3">
-                <summary className="cursor-pointer text-sm font-bold">أو ادفع بتحويل يدوي (يراجعه المالك)</summary>
-                <div className="mt-3">
-                <BuyBox
-                  productId={p.id}
-                  priceLabel={formatMoney(price, p.currency)}
-                  isLoggedIn={Boolean(user)}
-                  back={back}
-                  disabled={user && seller.userId === user.id ? "هذا منتج من متجرك." : undefined}
-                />
+              {price > 0 ? (
+                <>
+                  <div className="mt-5">
+                    <BuyWithWallet
+                      productId={p.id}
+                      slug={p.slug}
+                      priceLabel={formatMoney(price, p.currency)}
+                      balance={wallet.balance}
+                      isLoggedIn={Boolean(user)}
+                      isOwnProduct={isOwnProduct}
+                      idempotencyKey={idempotencyKey}
+                    />
+                  </div>
+                  <details className="mt-4 rounded-2xl border-2 border-dashed border-ink bg-paper p-3">
+                    <summary className="cursor-pointer text-sm font-bold">أو ادفع بتحويل يدوي (يراجعه المالك)</summary>
+                    <div className="mt-3">
+                      <BuyBox
+                        productId={p.id}
+                        priceLabel={formatMoney(price, p.currency)}
+                        isLoggedIn={Boolean(user)}
+                        back={back}
+                        disabled={isOwnProduct ? "هذا منتج من متجرك." : undefined}
+                      />
+                    </div>
+                  </details>
+                </>
+              ) : (
+                <div className="mt-5">
+                  <BuyBox
+                    productId={p.id}
+                    priceLabel="مجاناً"
+                    isLoggedIn={Boolean(user)}
+                    back={back}
+                    disabled={isOwnProduct ? "هذا منتج من متجرك." : undefined}
+                  />
                 </div>
-              </details>
+              )}
             </div>
             <Link href={`/stores/${store.slug}`} className="card tilt flex items-center gap-4 bg-mint p-4">
               {store.logoUrl ? (

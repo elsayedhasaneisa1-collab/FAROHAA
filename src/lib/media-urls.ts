@@ -7,9 +7,21 @@ export function extractMediaUrlsFromConfig(config: GiftConfig | null | undefined
 
   if (config.photoUrl) urls.add(config.photoUrl);
 
+  if (Array.isArray(config.gallery)) {
+    for (const photo of config.gallery) {
+      if (photo?.url) urls.add(photo.url);
+    }
+  }
+
   if (Array.isArray(config.photos)) {
     for (const photo of config.photos) {
       if (photo?.url) urls.add(photo.url);
+    }
+  }
+
+  if (Array.isArray(config.timeline)) {
+    for (const item of config.timeline) {
+      if (item?.photo) urls.add(item.photo);
     }
   }
 

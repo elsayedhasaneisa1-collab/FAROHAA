@@ -126,7 +126,7 @@ export async function saveProductAction(fd: FormData): Promise<void> {
     images,
     designFiles,
     // The paid deliverable lives in the private farha-media bucket.
-    downloadFileUrl: designFiles[0] ?? existing?.downloadFileUrl ?? "",
+    downloadFileUrl: designFiles[0] ?? (existing && existing.designFiles.length === 0 ? existing.downloadFileUrl : ""),
     isOneTime: str(fd, "isOneTime") === "1",
     isActive: true,
     priceCents: priceCents as number,
@@ -143,7 +143,22 @@ export async function saveProductAction(fd: FormData): Promise<void> {
     await db.update(products).set(values).where(and(eq(products.id, existing.id), eq(products.sellerId, ctx.seller.id)));
   } else {
     const slug = `${slugify(title) || "gift"}-${randomBytes(3).toString("hex")}`;
-    const [shopRow] = await db.select({ id: shops.id }).from(shops).where(eq(shops.ownerId, ctx.user.id)).limit(1);
+    let [shopRow] = await db.select({ id: shops.id }).from(shops).where(eq(shops.ownerId, ctx.user.id)).limit(1);
+    if (!shopRow) {
+      const [createdShop] = await db
+        .insert(shops)
+        .values({
+          id: ctx.store.id,
+          ownerId: ctx.user.id,
+          name: ctx.store.name,
+          slug: ctx.store.slug,
+          status: ctx.store.status === "active" && ctx.seller.status === "active" ? "approved" : "suspended",
+          approvedAt: ctx.seller.approvedAt,
+        })
+        .onConflictDoNothing()
+        .returning({ id: shops.id });
+      shopRow = createdShop ?? (await db.select({ id: shops.id }).from(shops).where(eq(shops.ownerId, ctx.user.id)).limit(1))[0];
+    }
     await db.insert(products).values({ ...values, slug, sellerId: ctx.seller.id, storeId: ctx.store.id, shopId: shopRow?.id ?? null });
   }
   revalidatePath("/seller/products");
@@ -168,7 +183,7 @@ export async function setProductPauseAction(fd: FormData): Promise<void> {
   if (!p) redirect(withMsg("/seller/products", "err", "المنتج غير موجود."));
   if (pause && p.status !== "approved") redirect(withMsg("/seller/products", "err", "يمكن إيقاف المنتجات المنشورة فقط."));
   if (!pause && p.status !== "paused") redirect(withMsg("/seller/products", "err", "المنتج ليس موقوفاً."));
-  await db.update(products).set({ status: pause ? "paused" : "approved", updatedAt: new Date() }).where(eq(products.id, p.id));
+  await db.update(products).set({ status: pause ? "paused" : "approved", isActive: !pause, updatedAt: new Date() }).where(eq(products.id, p.id));
   revalidatePath("/seller/products");
   revalidatePath("/marketplace");
   redirect(withMsg("/seller/products", "ok", pause ? "تم إيقاف المنتج." : "تمت إعادة نشر المنتج."));
@@ -179,7 +194,7 @@ export async function deleteProductAction(fd: FormData): Promise<void> {
   const ctx = await sellerOrRedirect();
   const p = await ownProduct(ctx, str(fd, "id", 40));
   if (!p) redirect(withMsg("/seller/products", "err", "المنتج غير موجود."));
-  await db.update(products).set({ deletedAt: new Date(), status: "paused", updatedAt: new Date() }).where(eq(products.id, p.id));
+  await db.update(products).set({ deletedAt: new Date(), status: "paused", isActive: false, updatedAt: new Date() }).where(eq(products.id, p.id));
   revalidatePath("/seller/products");
   revalidatePath("/marketplace");
   redirect(withMsg("/seller/products", "ok", "تم حذف المنتج."));
@@ -206,6 +221,7 @@ export async function updateStoreAction(fd: FormData): Promise<void> {
     redirect(withMsg("/seller/store", "err", e instanceof Error ? e.message : "تعذر رفع الصورة."));
   }
   await db.update(stores).set({ name, description, logoUrl, bannerUrl, updatedAt: new Date() }).where(eq(stores.id, ctx.store.id));
+  await db.update(shops).set({ name, updatedAt: new Date() }).where(eq(shops.ownerId, ctx.user.id));
   await db.update(sellers).set({ payoutMethod, payoutDetails, updatedAt: new Date() }).where(eq(sellers.id, ctx.seller.id));
   revalidatePath(`/stores/${ctx.store.slug}`);
   redirect(withMsg("/seller/store", "ok", "تم حفظ بيانات المتجر."));

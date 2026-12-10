@@ -95,7 +95,7 @@ export default async function OrderPage({ params, searchParams }: { params: Para
                     <div className="min-w-0">
                       <p className="font-display text-2xl leading-tight">{product ? <Link href={`/marketplace/${product.slug}`} className="hover:text-flame">{item.title}</Link> : item.title}</p>
                       {store ? <Link href={`/stores/${store.slug}`} className="text-sm font-bold text-ink-soft hover:underline">{store.name}</Link> : null}
-                      <p className="mt-1 font-bold tabular-nums">{formatMoney(item.paidCents || item.totalCents)}</p>
+                      <p className="mt-1 font-bold tabular-nums">{formatMoney(item.discountCents > 0 || item.paidCents > 0 ? item.paidCents : item.totalCents)}</p>
                     </div>
                   </div>
 
@@ -132,7 +132,15 @@ export default async function OrderPage({ params, searchParams }: { params: Para
                           <p className="label">ملفات التصميم</p>
                           <div className="flex flex-wrap gap-2">
                             {product.designFiles.map((f, i) => (
-                              <a key={f} href={f} target="_blank" rel="noreferrer" download className="btn btn-white btn-sm"><FileDown className="size-4" /> ملف {i + 1}</a>
+                              <a
+                                key={`${f}-${i}`}
+                                href={`/api/download?order=${order.id}&file=${i}&t=${encodeURIComponent(createDownloadTicket(user.id, order.id))}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn btn-white btn-sm"
+                              >
+                                <FileDown className="size-4" /> ملف {i + 1}
+                              </a>
                             ))}
                           </div>
                         </div>

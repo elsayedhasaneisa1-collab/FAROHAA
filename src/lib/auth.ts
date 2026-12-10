@@ -192,7 +192,7 @@ export async function createSession(userId: string): Promise<void> {
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.COOKIE_SECURE === "true",
+    secure: process.env.COOKIE_SECURE === "true" || Boolean(process.env.APP_URL?.trim().startsWith("https://")),
     path: "/",
     expires: expiresAt,
   });

@@ -1,17 +1,18 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 /**
  * Short-lived download tickets. The DB already verifies ownership and counts
  * downloads; this HMAC adds a time bound so a copied URL cannot be reused
  * indefinitely. Secret never reaches the browser.
  */
-function secret(): string {
-  return (
-    process.env.DOWNLOAD_TOKEN_SECRET?.trim() ||
+function secret(): string | Buffer {
+  const explicit = process.env.DOWNLOAD_TOKEN_SECRET?.trim();
+  if (explicit) return explicit;
+  const fallback =
     process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
     process.env.DATABASE_URL?.trim() ||
-    "development-only-download-secret"
-  );
+    "development-only-download-secret";
+  return createHash("sha256").update(`farha-download-ticket-v1:${fallback}`).digest();
 }
 
 function sign(payload: string): string {
@@ -25,9 +26,12 @@ export function createDownloadTicket(userId: string, orderId: string, ttlSeconds
 }
 
 export function verifyDownloadTicket(ticket: string, userId: string, orderId: string, now = Date.now()): boolean {
-  const [expRaw, signature] = (ticket || "").split(".");
+  const parts = (ticket || "").split(".");
+  if (parts.length !== 2) return false;
+  const [expRaw, signature] = parts;
+  if (!/^\d+$/.test(expRaw) || !signature) return false;
   const exp = Number(expRaw);
-  if (!expRaw || !signature || !Number.isFinite(exp)) return false;
+  if (!Number.isSafeInteger(exp)) return false;
   if (exp * 1000 <= now) return false;
   const expected = sign(`${orderId}.${userId}.${exp}`);
   const a = Buffer.from(signature);

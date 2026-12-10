@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { Loader2, Wallet } from "lucide-react";
 import { useFormStatus } from "react-dom";
@@ -17,12 +16,26 @@ function BuyButton({ label }: { label: string }) {
 }
 
 /**
- * One idempotency key per rendered try. The DB replays the original result for
- * duplicate keys, and the button locks after the first submit.
+ * One server-generated idempotency key per render (avoids SSR/client hydration mismatch).
+ * The DB replays the original result for duplicate keys, and the button locks during submit.
  */
-export function BuyWithWallet({ productId, slug, priceLabel, balance, isLoggedIn }: { productId: string; slug: string; priceLabel: string; balance: number; isLoggedIn: boolean }) {
-  const [key] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`));
-
+export function BuyWithWallet({
+  productId,
+  slug,
+  priceLabel,
+  balance,
+  isLoggedIn,
+  isOwnProduct = false,
+  idempotencyKey,
+}: {
+  productId: string;
+  slug: string;
+  priceLabel: string;
+  balance: number;
+  isLoggedIn: boolean;
+  isOwnProduct?: boolean;
+  idempotencyKey: string;
+}) {
   if (!isLoggedIn) {
     return (
       <Link href={`/login?next=${encodeURIComponent(`/marketplace/${slug}`)}`} className="btn btn-flame btn-lg w-full">
@@ -31,11 +44,15 @@ export function BuyWithWallet({ productId, slug, priceLabel, balance, isLoggedIn
     );
   }
 
+  if (isOwnProduct) {
+    return <p className="rounded-2xl border-2 border-ink bg-paper-2 p-4 text-center font-bold">هذا منتج من متجرك.</p>;
+  }
+
   return (
     <form action={buyWithWalletAction} className="grid gap-2">
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="idempotencyKey" value={key} />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <div className="flex items-center justify-between rounded-2xl border-2 border-ink bg-lime px-3 py-2 font-bold">
         <span>رصيد المحفظة</span>
         <span className="tabular-nums">{balance.toFixed(2)} ج.م</span>

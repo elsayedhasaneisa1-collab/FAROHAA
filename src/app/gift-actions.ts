@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
 import { extractMediaUrlsFromConfig } from "@/lib/media-urls";
+import { MEDIA_BUCKET, parseSafeStorageKey } from "@/lib/storage";
 import { GIFT_EFFECTS, OCCASIONS, REACTIONS, isTemplateId } from "@/lib/gifts";
 import type { GiftConfig } from "@/lib/templates";
 
@@ -40,6 +41,18 @@ function safeMediaUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const v = value.trim();
   if (!v || v.length > 1500) return undefined;
+  if (v.startsWith("/api/media/file?")) {
+    try {
+      const parsedUrl = new URL(v, "http://localhost");
+      const key = parseSafeStorageKey(parsedUrl.searchParams.get("key") ?? "");
+      if (key && key.bucket === MEDIA_BUCKET && key.key.startsWith("public/") && /\.(jpg|jpeg|png|webp|gif|avif)$/i.test(key.key)) {
+        return `/api/media/file?key=${encodeURIComponent(key.fullKey)}`;
+      }
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }
   if (v.startsWith("/api/media/")) {
     const name = v.slice("/api/media/".length);
     if (!name.includes("..") && /^[A-Za-z0-9._-]+\.(jpg|jpeg|png|webp|gif|avif)$/i.test(name)) return `/api/media/${name}`;
@@ -172,8 +185,9 @@ async function canUseTemplate(userId: string, userRole: string, templateId: stri
       .limit(1);
 
     if (!tpl) return false;
-    if (!tpl.isActive && userRole !== "admin") return false;
-    if (tpl.isFree || userRole === "admin") return true;
+    const isAdmin = userRole === "admin" || userRole === "owner";
+    if (!tpl.isActive && !isAdmin) return false;
+    if (tpl.isFree || isAdmin) return true;
 
     const [entitlement] = await db
       .select({ expiresAt: userEntitlements.expiresAt })
@@ -238,7 +252,7 @@ export async function createGiftAction(input: {
       .from(commercialLibraries)
       .where(eq(commercialLibraries.id, candidate))
       .limit(1);
-    if (!lib || (!lib.isPublic && lib.ownerId !== user.id && user.role !== "admin")) {
+    if (!lib || (!lib.isPublic && lib.ownerId !== user.id && user.role !== "admin" && user.role !== "owner")) {
       return { ok: false, error: "لا تملك صلاحية استخدام هذه المكتبة." };
     }
     libraryId = lib.id;

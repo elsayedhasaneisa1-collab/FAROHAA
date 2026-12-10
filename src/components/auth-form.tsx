@@ -13,6 +13,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const search = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const isSignup = mode === "signup";
   const destination = safeDashboardDestination(search.get("next"));
@@ -26,6 +27,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       password: String(form.get("password") ?? ""),
     };
     setError(null);
+    setNotice(null);
     startTransition(async () => {
       const result = isSignup ? await signUpAction(payload) : await logInAction(payload);
       if (!result.ok) {
@@ -34,6 +36,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         return;
       }
       playSound("success");
+      if (result.notice) {
+        setNotice(result.notice);
+        return;
+      }
       router.push(destination);
       router.refresh();
     });
@@ -80,6 +86,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               </div>
 
               {error ? <p role="alert" className="rounded-2xl border-2 border-ink bg-flame/25 px-4 py-3 text-sm font-bold leading-6">{error}</p> : null}
+              {notice ? <p role="status" className="rounded-2xl border-2 border-ink bg-mint px-4 py-3 text-sm font-bold leading-6">{notice}</p> : null}
 
               <button type="submit" disabled={pending} className="btn btn-flame btn-lg w-full">
                 {pending ? "لحظة..." : isSignup ? "أنشئ حسابي مجاناً" : "دخول لهداياي"}

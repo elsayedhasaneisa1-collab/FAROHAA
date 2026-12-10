@@ -14,8 +14,6 @@
   --color-sky: #9fd8ff;
   --color-rose: #ffb8d1;
 
-  --font-display: "Lalezar", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Readex Pro", ui-sans-serif, system-ui, sans-serif;
 
   --shadow-hard-sm: 3px 3px 0 0 #151311;
   --shadow-hard: 6px 6px 0 0 #151311;
@@ -56,6 +54,11 @@
   }
 }
 
+@theme inline {
+  --font-display: var(--font-lalezar), var(--font-bricolage), "Lalezar", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-readex), "Readex Pro", ui-sans-serif, system-ui, sans-serif;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -71,7 +74,7 @@
     background-image: radial-gradient(rgba(21, 19, 17, 0.1) 1px, transparent 1px);
     background-size: 22px 22px;
     color: var(--color-ink);
-    font-family: var(--font-sans);
+    font-family: var(--font-readex), "Readex Pro", ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     width: 100%;
     max-width: 100%;

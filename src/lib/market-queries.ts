@@ -6,10 +6,11 @@ import type { ProductCardData } from "@/components/market/ui";
 
 /** Visibility rule for the public catalogue. */
 export const publicProductWhere = () =>
-  and(eq(products.status, "approved"), isNull(products.deletedAt), eq(stores.status, "active"), eq(sellers.status, "active"));
+  and(eq(products.status, "approved"), eq(products.isActive, true), isNull(products.deletedAt), eq(stores.status, "active"), eq(sellers.status, "active"));
 
 /** SQL expression for the currently effective price (sale price only while the sale window is active). */
 const effectivePriceSql = sql<number>`CASE WHEN ${products.salePriceCents} IS NOT NULL
+  AND ${products.salePriceCents} < ${products.priceCents}
   AND (${products.saleStartsAt} IS NULL OR ${products.saleStartsAt} <= now())
   AND (${products.saleEndsAt} IS NULL OR ${products.saleEndsAt} > now())
   THEN ${products.salePriceCents} ELSE ${products.priceCents} END`;

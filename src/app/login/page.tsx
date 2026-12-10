@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { AuthForm } from "@/components/auth-form";
 import { getCurrentUser } from "@/lib/auth";
 import { safeDashboardDestination } from "@/lib/safe-navigation";
@@ -12,5 +13,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const [{ next }, user] = await Promise.all([searchParams, getCurrentUser()]);
   if (user) redirect(safeDashboardDestination(next));
 
-  return <AuthForm mode="login" />;
+  return (
+    <Suspense>
+      <AuthForm mode="login" />
+    </Suspense>
+  );
 }

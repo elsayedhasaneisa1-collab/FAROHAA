@@ -20,10 +20,12 @@ const OG_BACKGROUND: Record<string, string> = {
 };
 
 const HIGHLIGHT: Record<string, string> = {
-  christmas: "سحر الكريسماس 🎄",
-  eid: "فرحة العيد 🌙",
-  graduation: "تستاهل الفخر 🎓",
+  christmas: "سحر الكريسماس",
+  eid: "فرحة العيد",
+  graduation: "تستاهل الفخر",
 };
+
+const DARK_OG_TEMPLATES = new Set(["christmas", "eid"]);
 
 const findGift = getPublishedGiftByToken;
 
@@ -47,9 +49,12 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
   const template = getTemplate(gift.template);
   const locked = isGiftLocked(gift);
   const when = gift.unlockAt ? dateFormat.format(gift.unlockAt).replace(/[‎‏]/g, "") : "";
+  const isDark = DARK_OG_TEMPLATES.has(template.id);
   const background = OG_BACKGROUND[template.id] ?? OG.lilac;
+  const textColor = isDark ? OG.paper : OG.ink;
+  const mutedColor = isDark ? "#E6DEC8" : OG.inkSoft;
   const highlight = locked ? "هديتك لسه بتتغلّف!" : HIGHLIGHT[template.id] ?? "في هدية مستنياك!";
-  const highlightBg = locked ? OG.lime : template.primary;
+  const highlightBg = locked ? OG.lime : template.primary === OG.ink ? OG.lime : template.accent || OG.flame;
   // Pre-rasterized template sticker (emoji artwork) avoids a gray fallback box that next/og draws
   // when color emoji are shaped together with the custom Arabic TTF fonts.
   const badge = await loadDataUrl(`images/badge-${template.id}.png`, "image/png");
@@ -63,7 +68,7 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
           display: "flex",
           position: "relative",
           backgroundColor: background,
-          color: OG.ink,
+          color: textColor,
           fontFamily: "Readex Pro",
         }}
       >
@@ -94,7 +99,7 @@ export default async function GiftOpenGraph({ params }: { params: Promise<{ toke
             {arabicLine(`يا ${gift.recipientName}،`, { fontFamily: "Readex Pro", fontWeight: 700, fontSize: gift.recipientName.length > 9 ? 68 : 82, lineHeight: 1.18 })}
             <div style={{ display: "flex", marginTop: 26 }}>{stickerText([highlight], highlightBg, 52)}</div>
             <div style={{ display: "flex", marginTop: 26 }}>
-              {arabicLine(`بمناسبة ${gift.occasion}`, { fontFamily: "Readex Pro", fontWeight: 700, fontSize: 30, lineHeight: 1.4, color: OG.inkSoft })}
+              {arabicLine(`بمناسبة ${gift.occasion}`, { fontFamily: "Readex Pro", fontWeight: 700, fontSize: 30, lineHeight: 1.4, color: mutedColor })}
             </div>
             {locked && when ? <div style={{ display: "flex", marginTop: 16 }}>{chip(`تتفتح ${when}`, OG.white)}</div> : null}
           </div>

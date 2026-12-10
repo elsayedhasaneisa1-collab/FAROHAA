@@ -1,4 +1,4 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, customerWalletTransactions, orders, products, topupRequests, userRoles, users, wallets, walletIncidents } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
@@ -37,24 +37,48 @@ const ERROR_MESSAGES: Record<string, string> = {
   APPEND_ONLY_TABLE: "هذا السجل غير قابل للتعديل أو الحذف.",
 };
 
+type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function collectErrorText(error: unknown, depth = 0): { text: string; pgCode?: string } {
+  if (!error || depth > 4) return { text: "" };
+  if (error instanceof Error) {
+    const withMeta = error as Error & { cause?: unknown; code?: string };
+    const nested = collectErrorText(withMeta.cause, depth + 1);
+    return {
+      text: `${error.message} ${nested.text}`.trim(),
+      pgCode: withMeta.code || nested.pgCode,
+    };
+  }
+  if (typeof error === "object") {
+    const obj = error as { message?: unknown; cause?: unknown; code?: unknown };
+    const nested = collectErrorText(obj.cause, depth + 1);
+    return {
+      text: `${typeof obj.message === "string" ? obj.message : String(error)} ${nested.text}`.trim(),
+      pgCode: typeof obj.code === "string" ? obj.code : nested.pgCode,
+    };
+  }
+  return { text: String(error) };
+}
+
 export function walletErrorMessage(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error ?? "");
+  // DrizzleQueryError wraps the underlying pg error inside .cause, so inspect the full chain.
+  const { text: raw, pgCode } = collectErrorText(error);
   for (const [code, message] of Object.entries(ERROR_MESSAGES)) {
     if (raw.includes(code)) return message;
   }
+  if (pgCode === "23505") return ERROR_MESSAGES.DUPLICATE_REFERENCE;
   return "تعذر إتمام العملية. حاول مرة أخرى.";
 }
 
 /**
- * Runs a set of statements with the database-level actor set to this user.
- * The SQL functions read auth.uid(); they never accept the caller id as a
- * parameter, so a forged request cannot impersonate another account.
+ * Runs a set of statements inside a single transaction with the database-level
+ * actor set to this user. The SQL functions read auth.uid(); they never accept
+ * the caller id as a parameter, so a forged request cannot impersonate another account.
  */
-export async function asActor<T>(userId: string, run: () => Promise<T>): Promise<T> {
+export async function asActor<T>(userId: string, run: (tx: DbTransaction) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('request.jwt.claim.sub', ${userId}, true)`);
-    void tx;
-    return run();
+    return run(tx);
   });
 }
 
@@ -130,7 +154,7 @@ export async function rpcAdminAdjust(adminId: string, userId: string, amount: nu
 }
 
 export async function rpcReviewTopup(adminId: string, requestId: string, decision: "approve" | "reject", note: string) {
-  return callRpc<{ request_id: string; status: string }>(
+  return callRpc<{ request_id: string; status: string; user_id?: string }>(
     adminId,
     sql`select public.admin_review_topup(${requestId}::uuid, ${decision}, ${note}) as r`,
   );
@@ -224,7 +248,13 @@ export async function hasPurchased(userId: string, productId: string) {
   const [row] = await db
     .select({ id: orders.id })
     .from(orders)
-    .where(and(eq(orders.buyerId, userId), eq(orders.productId, productId), sql`${orders.status} in ('paid','completed')`))
+    .where(
+      and(
+        or(eq(orders.buyerId, userId), eq(orders.userId, userId)),
+        eq(orders.productId, productId),
+        sql`${orders.status} in ('paid','completed')`,
+      ),
+    )
     .limit(1);
   return Boolean(row);
 }
@@ -244,7 +274,7 @@ export async function getUserPurchasedProducts(userId: string, limit = 30) {
     })
     .from(orders)
     .innerJoin(products, eq(products.id, orders.productId))
-    .where(and(eq(orders.buyerId, userId), sql`${orders.status} in ('paid','completed')`))
+    .where(and(or(eq(orders.buyerId, userId), eq(orders.userId, userId)), sql`${orders.status} in ('paid','completed')`))
     .orderBy(desc(orders.createdAt))
     .limit(Math.min(limit, 100));
 }

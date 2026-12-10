@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  appConfig,
   auditLogs,
   coupons,
   orders,
@@ -15,7 +16,9 @@ import {
   sellerApplications,
   sellers,
   sellerWallets,
+  shops,
   stores,
+  userRoles,
   users,
 } from "@/db/schema";
 import { confirmOrderPayment, FinanceError, manualAdjustment, refundOrder, releaseMaturedEarnings, reviewWithdrawal } from "@/lib/finance";
@@ -85,10 +88,23 @@ export async function reviewApplicationAction(fd: FormData) {
         .insert(sellers)
         .values({ userId: app.userId, applicationId: app.id, commissionRateBps: bps, approvedAt: now })
         .returning();
-      await tx.insert(stores).values({ sellerId: seller.id, slug: app.storeSlug, name: app.storeName, description: app.description });
+      const [store] = await tx
+        .insert(stores)
+        .values({ sellerId: seller.id, slug: app.storeSlug, name: app.storeName, description: app.description })
+        .returning({ id: stores.id });
+      await tx
+        .insert(shops)
+        .values({ id: store.id, ownerId: app.userId, name: app.storeName, slug: app.storeSlug, status: "approved", approvedAt: now })
+        .onConflictDoNothing();
       await tx.insert(sellerWallets).values({ sellerId: seller.id }).onConflictDoNothing();
       const [u] = await tx.select({ role: users.role }).from(users).where(eq(users.id, app.userId)).limit(1);
       if (u?.role === "user") await tx.update(users).set({ role: "merchant", updatedAt: now }).where(eq(users.id, app.userId));
+      const [existingRole] = await tx.select({ role: userRoles.role }).from(userRoles).where(eq(userRoles.userId, app.userId)).limit(1);
+      if (!existingRole) {
+        await tx.insert(userRoles).values({ userId: app.userId, role: "seller", updatedAt: now }).onConflictDoNothing();
+      } else if (existingRole.role !== "admin") {
+        await tx.update(userRoles).set({ role: "seller", updatedAt: now }).where(eq(userRoles.userId, app.userId));
+      }
       await tx.update(sellerApplications).set({ status: "approved", reviewNote: note, reviewedBy: actor.id, reviewedAt: now }).where(eq(sellerApplications.id, id));
     });
   } catch (e) {
@@ -105,8 +121,18 @@ export async function setSellerStatusAction(fd: FormData) {
   const status = str(fd, "status") === "suspended" ? "suspended" : "active";
   const reason = str(fd, "reason", 300);
   if (!UUID_RE.test(sellerId)) go("sellers", "err", "بائع غير صالح");
-  await db.update(sellers).set({ status, suspendedReason: status === "suspended" ? reason : "", updatedAt: new Date() }).where(eq(sellers.id, sellerId));
+  const [updatedSeller] = await db
+    .update(sellers)
+    .set({ status, suspendedReason: status === "suspended" ? reason : "", updatedAt: new Date() })
+    .where(eq(sellers.id, sellerId))
+    .returning({ userId: sellers.userId });
   await db.update(stores).set({ status, updatedAt: new Date() }).where(eq(stores.sellerId, sellerId));
+  if (updatedSeller) {
+    await db
+      .update(shops)
+      .set({ status: status === "active" ? "approved" : "suspended", updatedAt: new Date() })
+      .where(eq(shops.ownerId, updatedSeller.userId));
+  }
   await audit(actor.id, `seller.${status}`, "seller", sellerId, { reason });
   done("sellers", status === "suspended" ? "تم إيقاف البائع ومتجره" : "تم تفعيل البائع ومتجره");
 }
@@ -132,7 +158,10 @@ export async function reviewProductAction(fd: FormData) {
   if (!UUID_RE.test(id)) go("products", "err", "منتج غير صالح");
   const status = decision === "approve" ? "approved" : decision === "pause" ? "paused" : "rejected";
   if (status === "rejected" && reason.length < 3) go("products", "err", "اكتب سبب الرفض ليظهر للبائع");
-  await db.update(products).set({ status, rejectionReason: status === "approved" ? "" : reason, updatedAt: new Date() }).where(eq(products.id, id));
+  await db
+    .update(products)
+    .set({ status, isActive: status === "approved", rejectionReason: status === "approved" ? "" : reason, updatedAt: new Date() })
+    .where(eq(products.id, id));
   await audit(actor.id, `product.${status}`, "product", id, { reason });
   done("products", status === "approved" ? "تم نشر المنتج" : status === "paused" ? "تم إيقاف المنتج" : "تم رفض المنتج");
 }
@@ -270,6 +299,16 @@ export async function saveMarketSettingsAction(fd: FormData) {
       .insert(platformSettings)
       .values({ key, value, updatedBy: actor.id })
       .onConflictDoUpdate({ target: platformSettings.key, set: { value, updatedBy: actor.id, updatedAt: new Date() } });
+  }
+  // Keep SQL buy_product() config table in sync with marketplace settings.
+  for (const [key, value] of [
+    ["default_commission_bps", bps],
+    ["earnings_hold_days", hold],
+  ] as [string, number][]) {
+    await db
+      .insert(appConfig)
+      .values({ key, value, updatedAt: new Date() })
+      .onConflictDoUpdate({ target: appConfig.key, set: { value, updatedAt: new Date() } });
   }
   await audit(actor.id, "market.settings", "platform_settings", "", { bps, hold, minW });
   done("settings", "تم حفظ إعدادات السوق");

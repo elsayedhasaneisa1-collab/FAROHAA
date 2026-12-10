@@ -1,10 +1,11 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { getCurrentUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { adminAdjustSchema, adminTopupSchema, firstZodError, moneyFromInput, reviewTopupSchema, setRoleSchema, shopDecisionSchema } from "@/lib/schemas";
 import {
@@ -17,7 +18,6 @@ import {
   rpcSetRole,
   walletErrorMessage,
 } from "@/lib/wallet";
-import { getCurrentUser } from "@/lib/auth";
 
 function go(kind: "ok" | "err", message: string): never {
   redirect(`/owner/wallet?${kind}=${encodeURIComponent(message)}`);
@@ -46,14 +46,21 @@ export async function adminTopupAction(fd: FormData): Promise<void> {
   if (!parsed.success) go("err", firstZodError(parsed.error));
   const [target] = await db.select({ id: users.id }).from(users).where(eq(users.email, parsed.data.userEmail)).limit(1);
   if (!target) go("err", "لا يوجد مستخدم بهذا البريد.");
+
+  let newBalance = 0;
+  let errorMsg = "";
   try {
     const result = await rpcAdminTopup(adminId, target.id, parsed.data.amount, parsed.data.reference, parsed.data.note);
-    revalidateTag(`wallet:${target.id}`, "max");
-    revalidateTag("admin:topups", "max");
-    go("ok", `تم شحن المحفظة. الرصيد الجديد ${Number(result.balance).toFixed(2)} ج.م`);
+    newBalance = Number(result.balance);
   } catch (error) {
-    go("err", walletErrorMessage(error));
+    errorMsg = walletErrorMessage(error);
   }
+  if (errorMsg) go("err", errorMsg);
+
+  revalidateTag(`wallet:${target.id}`, "max");
+  revalidateTag("admin:topups", "max");
+  revalidatePath("/owner/wallet");
+  go("ok", `تم شحن المحفظة. الرصيد الجديد ${newBalance.toFixed(2)} ج.م`);
 }
 
 export async function adminAdjustAction(fd: FormData): Promise<void> {
@@ -65,13 +72,20 @@ export async function adminAdjustAction(fd: FormData): Promise<void> {
     note: String(fd.get("note") ?? "").trim(),
   });
   if (!parsed.success) go("err", firstZodError(parsed.error));
+
+  let newBalance = 0;
+  let errorMsg = "";
   try {
     const result = await rpcAdminAdjust(adminId, parsed.data.userId, parsed.data.amount, parsed.data.reference, parsed.data.note);
-    revalidateTag(`wallet:${parsed.data.userId}`, "max");
-    go("ok", `تم تسجيل التسوية. الرصيد ${Number(result.balance).toFixed(2)} ج.م`);
+    newBalance = Number(result.balance);
   } catch (error) {
-    go("err", walletErrorMessage(error));
+    errorMsg = walletErrorMessage(error);
   }
+  if (errorMsg) go("err", errorMsg);
+
+  revalidateTag(`wallet:${parsed.data.userId}`, "max");
+  revalidatePath("/owner/wallet");
+  go("ok", `تم تسجيل التسوية. الرصيد ${newBalance.toFixed(2)} ج.م`);
 }
 
 export async function reviewTopupAction(fd: FormData): Promise<void> {
@@ -82,25 +96,39 @@ export async function reviewTopupAction(fd: FormData): Promise<void> {
     note: String(fd.get("note") ?? "").trim(),
   });
   if (!parsed.success) go("err", firstZodError(parsed.error));
+
+  let targetUserId: string | undefined;
+  let errorMsg = "";
   try {
-    await rpcReviewTopup(adminId, parsed.data.requestId, parsed.data.decision, parsed.data.note);
-    revalidateTag("admin:topups", "max");
-    go("ok", parsed.data.decision === "approve" ? "تم اعتماد الشحن وإضافته للرصيد." : "تم رفض طلب الشحن.");
+    const result = await rpcReviewTopup(adminId, parsed.data.requestId, parsed.data.decision, parsed.data.note);
+    targetUserId = result?.user_id;
   } catch (error) {
-    go("err", walletErrorMessage(error));
+    errorMsg = walletErrorMessage(error);
   }
+  if (errorMsg) go("err", errorMsg);
+
+  if (targetUserId) revalidateTag(`wallet:${targetUserId}`, "max");
+  revalidateTag("admin:topups", "max");
+  revalidatePath("/owner/wallet");
+  go("ok", parsed.data.decision === "approve" ? "تم اعتماد الشحن وإضافته للرصيد." : "تم رفض طلب الشحن.");
 }
 
 export async function setRoleAction(fd: FormData): Promise<void> {
   const adminId = await requireAdmin();
   const parsed = setRoleSchema.safeParse({ userId: String(fd.get("userId") ?? ""), role: String(fd.get("role") ?? "") });
   if (!parsed.success) go("err", firstZodError(parsed.error));
+
+  let errorMsg = "";
   try {
     await rpcSetRole(adminId, parsed.data.userId, parsed.data.role);
-    go("ok", "تم تحديث الدور.");
   } catch (error) {
-    go("err", walletErrorMessage(error));
+    errorMsg = walletErrorMessage(error);
   }
+  if (errorMsg) go("err", errorMsg);
+
+  revalidatePath("/owner/wallet");
+  revalidatePath("/owner");
+  go("ok", "تم تحديث الدور.");
 }
 
 export async function shopDecisionAction(fd: FormData): Promise<void> {
@@ -111,20 +139,32 @@ export async function shopDecisionAction(fd: FormData): Promise<void> {
     note: String(fd.get("note") ?? "").trim(),
   });
   if (!parsed.success) go("err", firstZodError(parsed.error));
+
+  let errorMsg = "";
   try {
     await rpcApproveShop(adminId, parsed.data.shopId, parsed.data.approve, parsed.data.note);
-    go("ok", parsed.data.approve ? "تم اعتماد المكتبة." : "تم إيقاف المكتبة.");
   } catch (error) {
-    go("err", walletErrorMessage(error));
+    errorMsg = walletErrorMessage(error);
   }
+  if (errorMsg) go("err", errorMsg);
+
+  revalidatePath("/owner/wallet");
+  revalidatePath("/owner/market");
+  revalidatePath("/marketplace");
+  go("ok", parsed.data.approve ? "تم اعتماد المكتبة." : "تم إيقاف المكتبة.");
 }
 
 export async function reconcileAction(): Promise<void> {
   const adminId = await requireAdmin();
+  let result: Awaited<ReturnType<typeof rpcReconcileWallets>> | null = null;
+  let errorMsg = "";
   try {
-    const result = await rpcReconcileWallets(adminId);
-    go("ok", `تمت مراجعة ${result.checked} محفظة. فروقات: ${result.incidents}`);
+    result = await rpcReconcileWallets(adminId);
   } catch (error) {
-    go("err", walletErrorMessage(error));
+    errorMsg = walletErrorMessage(error);
   }
+  if (errorMsg) go("err", errorMsg);
+
+  revalidatePath("/owner/wallet");
+  go("ok", `تمت مراجعة ${result?.checked ?? 0} محفظة. فروقات: ${result?.incidents ?? 0}`);
 }

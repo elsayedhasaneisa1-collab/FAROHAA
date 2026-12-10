@@ -25,7 +25,7 @@ export default async function OwnerLayout({ children }: { children: ReactNode })
     );
   }
 
-  if (user.role !== "owner" && user.role !== "admin") {
+  if (!user.isActive || (user.role !== "owner" && user.role !== "admin")) {
     return (
       <main className="grid min-h-screen w-full overflow-x-clip bg-paper px-5 py-14">
         <div className="card mx-auto grid max-w-lg place-items-center p-9 text-center">

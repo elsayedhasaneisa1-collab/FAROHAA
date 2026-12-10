@@ -15,7 +15,7 @@ import {
 import { isSupabaseAuthEnabled } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
+export type ActionResult = { ok: true; id?: string; notice?: string } | { ok: false; error: string };
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function mapSupabaseAuthError(message: string): string {
@@ -64,7 +64,7 @@ export async function signUpAction(input: { name: string; email: string; passwor
 
     const profile = await syncSupabaseUserProfile(data.user, name);
     if (!data.session) {
-      return { ok: false, error: "تم إنشاء حسابك! افحص إيميلك لتأكيد الحساب قبل تسجيل الدخول." };
+      return { ok: true, id: profile?.id ?? data.user.id, notice: "تم إنشاء حسابك! افحص إيميلك لتأكيد الحساب قبل تسجيل الدخول." };
     }
     return { ok: true, id: profile?.id ?? data.user.id };
   }
@@ -127,6 +127,8 @@ export async function updateProfileAction(input: { name?: string; avatarUrl?: st
     const raw = String(input.avatarUrl).trim();
     if (!raw) {
       updates.avatarUrl = "";
+    } else if (raw.startsWith("/api/media/") && !raw.includes("..") && raw.length <= 1500) {
+      updates.avatarUrl = raw;
     } else {
       try {
         const parsed = new URL(raw);

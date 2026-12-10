@@ -64,7 +64,7 @@ migration يفعّل RLS على **كل** جداول `public` عبر loop، ثم 
 npm test
 # Set DATABASE_URL or SUPABASE_DB_URL to run the PostgreSQL integration suite.
 ```
-4 اختبارات مساعدة تعمل بدون إعدادات، و17 اختبار PostgreSQL للتكامل يغطون الـ13 سيناريو المطلوبة (صلاحيات، self-role، سعر، idempotency، race، append-only، عزل البائع، تحميل، جلسة منتهية، anon، rate limit، مراجعة الرصيد). يتم تنفيذ اختبارات التكامل بأدوار Postgres حقيقية (`authenticated`, `anon`, `service_role`) وتتخطى نفسها بوضوح إذا لم يتم ضبط قاعدة البيانات.
+8 اختبارات مساعدة تعمل بدون إعدادات، و17 اختبار PostgreSQL للتكامل يغطون الـ13 سيناريو المطلوبة (صلاحيات، self-role، سعر، idempotency، race، append-only، عزل البائع، تحميل، جلسة منتهية، anon، rate limit، مراجعة الرصيد). يتم تنفيذ اختبارات التكامل بأدوار Postgres حقيقية (`authenticated`, `anon`, `service_role`) وتتخطى نفسها بوضوح إذا لم يتم ضبط قاعدة البيانات.
 
 ## 7. ما يجب فعله في لوحة Supabase
 - Auth: تأكيد الإيميل مفعل، password policy قوية (min 12 + leaked password protection)، rate limits، CAPTCHA.
@@ -83,9 +83,9 @@ npm test
 | روابط تحميل مسربة | الروابط موقعة وقصيرة العمر؛ إعادة توليدها من صفحة الطلب. |
 
 ## 9. قائمة تحقق قبل الإطلاق
-- [ ] تشغيل migration على Supabase والتحقق من `Security Advisor` (صفر تحذيرات).
+- [ ] تشغيل `supabase/FULL_SCHEMA.sql` (أو `supabase/migrations/20261221_fix_constraints_and_wallet.sql` للترقية) على Supabase والتحقق من `Security Advisor`.
 - [ ] إنشاء bucketين خاصين والتأكد أن `public=false`.
-- [ ] تعيين `.env`: `DATABASE_URL` (pooler)، `NEXT_PUBLIC_SUPABASE_URL/ANON_KEY`، `SUPABASE_SERVICE_ROLE_KEY`، `DOWNLOAD_TOKEN_SECRET`، `APP_URL`.
+- [ ] تعيين `.env`: `DATABASE_URL`، `NEXT_PUBLIC_SUPABASE_URL`، `NEXT_PUBLIC_SUPABASE_ANON_KEY`، `SUPABASE_SERVICE_ROLE_KEY`، `APP_URL` (و`DOWNLOAD_TOKEN_SECRET` اختياري).
 - [ ] تشغيل `npx vitest run` — كل الاختبارات خضراء.
 - [ ] حذف حسابات العرض (`scripts/seed-demo.ts`) أو تدوير كلمات المرور.
 - [ ] تعيين أول أدمن عبر `insert into user_roles` من SQL ثم `admin_set_role` لباقي الفريق.

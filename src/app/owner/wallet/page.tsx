@@ -120,7 +120,7 @@ export default async function OwnerWalletPage({ searchParams }: { searchParams: 
                 </div>
                 <StatusChip label="قيد المراجعة" tone="bg-peach" />
               </div>
-              {t.proofUrl ? (
+              {t.proofUrl && (t.proofUrl.startsWith("/api/media/") || t.proofUrl.startsWith("https://")) ? (
                 <a href={t.proofUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={t.proofUrl} alt="إثبات الدفع" className="h-32 rounded-xl border-2 border-ink object-cover" />

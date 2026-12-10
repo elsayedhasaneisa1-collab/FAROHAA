@@ -144,9 +144,11 @@ export default async function WalletPage({ searchParams }: { searchParams: SP })
                   <p className="mt-1 text-sm font-bold">التحميلات: {p.downloadCount} / {p.downloadLimit}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link href={`/marketplace/${p.slug}`} className="btn btn-white btn-sm">صفحة الهدية</Link>
-                    <a href={`/api/download?order=${p.orderId}&t=${encodeURIComponent(createDownloadTicket(user.id, p.orderId))}`} target="_blank" rel="noreferrer" className="btn btn-lime btn-sm">
-                      <Download className="size-4" /> تحميل الملف
-                    </a>
+                    {p.hasFile ? (
+                      <a href={`/api/download?order=${p.orderId}&t=${encodeURIComponent(createDownloadTicket(user.id, p.orderId))}`} target="_blank" rel="noreferrer" className="btn btn-lime btn-sm">
+                        <Download className="size-4" /> تحميل الملف
+                      </a>
+                    ) : null}
                   </div>
                 </li>
               ))}

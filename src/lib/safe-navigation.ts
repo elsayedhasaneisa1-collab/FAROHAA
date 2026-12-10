@@ -1,5 +1,5 @@
 /** Internal paths allowed as post-auth destinations (dashboard + marketplace areas). */
-const ALLOWED_PREFIXES = ["/dashboard", "/marketplace", "/sell", "/seller", "/orders", "/stores", "/owner"];
+const ALLOWED_PREFIXES = ["/dashboard", "/marketplace", "/sell", "/seller", "/orders", "/stores", "/owner", "/wallet"];
 
 /** Keep post-auth redirects inside known first-party areas (no open redirects). */
 export function safeDashboardDestination(raw: string | null | undefined): string {

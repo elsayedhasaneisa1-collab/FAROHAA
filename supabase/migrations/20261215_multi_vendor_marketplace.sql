@@ -40,15 +40,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   )
 $$;
 
-CREATE OR REPLACE FUNCTION public.app_current_seller_id()
-RETURNS uuid
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT s.id FROM public.sellers s
-  JOIN public.users u ON u.id = s.user_id
-  WHERE u.auth_user_id = auth.uid() AND u.is_active = true AND s.status = 'active'
-  LIMIT 1
-$$;
-
 -- -----------------------------------------------------------------------------
 -- 1. product_categories
 -- -----------------------------------------------------------------------------
@@ -113,6 +104,15 @@ CREATE TABLE IF NOT EXISTS public.sellers (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS sellers_status_idx ON public.sellers (status);
+
+CREATE OR REPLACE FUNCTION public.app_current_seller_id()
+RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT s.id FROM public.sellers s
+  JOIN public.users u ON u.id = s.user_id
+  WHERE u.auth_user_id = auth.uid() AND u.is_active = true AND s.status = 'active'
+  LIMIT 1
+$$;
 
 -- -----------------------------------------------------------------------------
 -- 4. stores

@@ -6,7 +6,7 @@ export const moneySchema = z
   .number()
   .refine((v) => Number(v) > 0, "المبلغ لازم يكون أكبر من صفر")
   .max(50000, "المبلغ أكبر من الحد المسموح")
-  .refine((v) => Number.isFinite(v) && Math.round(v * 100) === v * 100, "المبلغ لازم يكون بحد أقصى منزلتين عشريتين");
+  .refine((v) => Number.isFinite(v) && Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "المبلغ لازم يكون بحد أقصى منزلتين عشريتين");
 
 export const topupRequestSchema = z.object({
   amount: moneySchema,
@@ -24,8 +24,10 @@ export const adminTopupSchema = z.object({
 
 export const adminAdjustSchema = z.object({
   userId: uuidSchema,
-  amount: z.number().refine((v) => v !== 0, "المبلغ لا يكون صفراً")
-    .refine((v) => Math.abs(v) <= 50000, "المبلغ أكبر من الحد المسموح"),
+  amount: z.number()
+    .refine((v) => Number.isFinite(v) && v !== 0, "المبلغ لا يكون صفراً")
+    .refine((v) => Math.abs(v) <= 50000, "المبلغ أكبر من الحد المسموح")
+    .refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "المبلغ لازم يكون بحد أقصى منزلتين عشريتين"),
   reference: z.string().trim().min(4).max(120),
   note: z.string().trim().min(5, "اكتب سبب التسوية").max(300),
 });
@@ -72,7 +74,7 @@ export function firstZodError(error: z.ZodError): string {
 
 /** Parse a user-entered decimal string into a number (or NaN when invalid). */
 export function moneyFromInput(raw: unknown): number {
-  const text = String(raw ?? "").trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(",", ".");
+  const text = String(raw ?? "").trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[,٫]/g, ".");
   if (!/^-?\d{1,6}(\.\d{1,2})?$/.test(text)) return Number.NaN;
   return Number(text);
 }

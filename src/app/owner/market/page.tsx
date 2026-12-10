@@ -422,7 +422,7 @@ async function OrdersTab({ status }: { status: string }) {
               <p className="font-display text-2xl tabular-nums">{formatMoney(o.totalCents)}</p>
               {o.discountCents ? <p className="text-flame">خصم {o.couponCode}: {formatMoney(o.discountCents)}</p> : null}
               {o.paymentReference ? <p>الدفع: {o.paymentProvider} · <span dir="ltr">{o.paymentReference}</span></p> : <p className="text-muted">لم يرسل بيانات الدفع</p>}
-              {o.paymentProofUrl ? <a href={o.paymentProofUrl} target="_blank" rel="noreferrer" className="underline">عرض الإيصال</a> : null}
+              {o.paymentProofUrl && (o.paymentProofUrl.startsWith("/api/media/") || o.paymentProofUrl.startsWith("https://")) ? <a href={o.paymentProofUrl} target="_blank" rel="noreferrer" className="underline">عرض الإيصال</a> : null}
               {o.buyerNote ? <p className="text-xs text-ink-soft">ملاحظة: {o.buyerNote}</p> : null}
               {o.adminNote ? <p className="text-xs text-ink-soft">إدارة: {o.adminNote}</p> : null}
             </div>
