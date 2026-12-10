@@ -6,6 +6,7 @@ import { Features } from "@/components/landing/features";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { GiftBoxArt, Reveal, RotatingWords } from "@/components/motion";
 import { SiteHeader } from "@/components/site-header";
+import { MarketplaceStrip } from "@/components/marketplace/marketplace-strip";
 import { Chip, Logo } from "@/components/ui";
 import { GIFT_FAQS } from "@/lib/gifts";
 import { NAV_LINKS } from "@/lib/nav";
@@ -96,6 +97,7 @@ export default async function HomePage() {
           </div>
         </div>
 
+        <MarketplaceStrip />
         <Features />
         <HowItWorks />
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Gift, LayoutDashboard, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { Gift, LayoutDashboard, LogOut, Plus, ShieldCheck, ShoppingBag, Store } from "lucide-react";
 import { logOutAction } from "@/app/actions";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
@@ -12,9 +12,11 @@ const NAV = [
   { href: "/dashboard", label: "نظرة عامة", icon: LayoutDashboard },
   { href: "/dashboard/gifts", label: "هداياي", icon: Gift },
   { href: "/dashboard/new", label: "اعمل هدية", icon: Plus },
+  { href: "/marketplace", label: "سوق الهدايا", icon: Store },
+  { href: "/account/purchases", label: "مشترياتي", icon: ShoppingBag },
 ];
 
-export function DashboardNav({ userName, email, isOwner = false }: { userName: string; email: string; isOwner?: boolean }) {
+export function DashboardNav({ userName, email, isOwner = false, isSeller = false }: { userName: string; email: string; isOwner?: boolean; isSeller?: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -47,11 +49,29 @@ export function DashboardNav({ userName, email, isOwner = false }: { userName: s
         })}
       </nav>
 
-      {isOwner ? (
-        <Link href="/owner" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink bg-ink px-4 py-3 font-bold text-paper transition hover:-translate-y-0.5" title="لوحة المالك">
-          <ShieldCheck className="size-5 text-lime" />
-          <span>لوحة المالك</span>
+      {isSeller ? (
+        <Link href="/seller" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink bg-lime px-4 py-3 font-bold transition hover:-translate-y-0.5" title="مركز البائع">
+          <Store className="size-5" />
+          <span>مركز البائع / أرباحي</span>
         </Link>
+      ) : (
+        <Link href="/sell" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-dashed border-ink/50 px-4 py-3 font-bold transition hover:border-ink hover:bg-paper" title="افتح متجرك">
+          <Store className="size-5" />
+          <span>افتح متجرك كبائع</span>
+        </Link>
+      )}
+
+      {isOwner ? (
+        <>
+          <Link href="/owner/marketplace" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink bg-flame px-4 py-3 font-bold transition hover:-translate-y-0.5" title="لوحة السوق">
+            <ShoppingBag className="size-5" />
+            <span>لوحة السوق (بائعون/طلبات)</span>
+          </Link>
+          <Link href="/owner" className="flex shrink-0 items-center gap-3 rounded-2xl border-2 border-ink bg-ink px-4 py-3 font-bold text-paper transition hover:-translate-y-0.5" title="لوحة المالك">
+            <ShieldCheck className="size-5 text-lime" />
+            <span>لوحة المالك</span>
+          </Link>
+        </>
       ) : null}
 
       <div className="hidden rounded-2xl border-2 border-ink bg-paper p-4 lg:mt-auto lg:block">

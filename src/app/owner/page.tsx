@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogs, giftLinks, gifts, platformSettings, templates, users } from "@/db/schema";
@@ -90,13 +91,23 @@ export default async function OwnerPage() {
   const serializedLogs: OwnerLogRow[] = logRows.map((l) => ({ ...l, createdAt: l.createdAt.toISOString() }));
 
   return (
-    <OwnerConsole
-      stats={stats}
-      users={serializedUsers}
-      templates={serializedTemplates}
-      gifts={serializedGifts}
-      logs={serializedLogs}
-      settings={settings}
-    />
+    <>
+      <div className="border-b-2 border-ink bg-lime">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <Link href="/owner/marketplace" className="inline-flex items-center gap-2 font-display text-xl transition hover:-translate-y-0.5">
+            🛍️ لوحة السوق متعدد البائعين — البائعون · المنتجات · العمولات · السحوبات · الكوبونات
+          </Link>
+          <Link href="/owner/marketplace" className="btn btn-ink btn-sm">فتح لوحة السوق</Link>
+        </div>
+      </div>
+      <OwnerConsole
+        stats={stats}
+        users={serializedUsers}
+        templates={serializedTemplates}
+        gifts={serializedGifts}
+        logs={serializedLogs}
+        settings={settings}
+      />
+    </>
   );
 }
