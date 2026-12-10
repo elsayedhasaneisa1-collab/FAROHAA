@@ -86,7 +86,10 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         </section>
 
         <div className="card grid gap-3 bg-lime p-5">
-          <p className="text-sm font-bold">أي تعديل على المنتج يُرسل لمراجعة الإدارة قبل نشره.</p>
+          <label className="flex items-center gap-2 font-bold">
+            <input type="checkbox" name="isOneTime" value="1" defaultChecked={product?.isOneTime} /> نسخة واحدة لكل عميل (ترخيص شخصي)
+          </label>
+          <p className="text-sm font-bold">أي تعديل على المنتج يُرسل لمراجعة الإدارة قبل نشره. ملف التصميم الأول هو ملف التسليم المدفوع (رابط موقّع 60 ثانية).</p>
           <SubmitButton name="intent" value="submit" className="btn btn-ink btn-lg">إرسال للمراجعة والنشر</SubmitButton>
           <SubmitButton name="intent" value="draft" className="btn btn-white">حفظ كمسودة</SubmitButton>
         </div>

@@ -7,6 +7,8 @@ import { db } from "@/db";
 import { productCategories, productReviews, products, sellers, stores, users } from "@/db/schema";
 import { SiteHeader } from "@/components/site-header";
 import { BuyBox } from "@/components/market/client";
+import { BuyWithWallet } from "@/components/wallet/buy-with-wallet";
+import { getWalletSummary } from "@/lib/wallet";
 import { Flash, ProductCard, Stars } from "@/components/market/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { listPublicProducts, publicProductWhere } from "@/lib/market-queries";
@@ -52,7 +54,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
   const { product: p, store, seller, category } = row;
   const user = await getCurrentUser();
 
-  const [reviews, more] = await Promise.all([
+  const [reviews, more, wallet] = await Promise.all([
     db
       .select({ id: productReviews.id, rating: productReviews.rating, comment: productReviews.comment, createdAt: productReviews.createdAt, name: users.name })
       .from(productReviews)
@@ -61,6 +63,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
       .orderBy(desc(productReviews.createdAt))
       .limit(30),
     listPublicProducts({ storeId: store.id, limit: 5 }),
+    user ? getWalletSummary(user.id) : Promise.resolve({ balance: 0, version: 0 }),
   ]);
 
   const price = effectivePriceCents(p);
@@ -162,6 +165,17 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
               ) : null}
               <p className="mt-1 text-sm font-bold text-muted">{p.salesCount} عملية شراء</p>
               <div className="mt-5">
+                <BuyWithWallet
+                  productId={p.id}
+                  slug={p.slug}
+                  priceLabel={price === 0 ? "مجاناً" : formatMoney(price, p.currency)}
+                  balance={wallet.balance}
+                  isLoggedIn={Boolean(user) && seller.userId !== user?.id}
+                />
+              </div>
+              <details className="mt-4 rounded-2xl border-2 border-dashed border-ink bg-paper p-3">
+                <summary className="cursor-pointer text-sm font-bold">أو ادفع بتحويل يدوي (يراجعه المالك)</summary>
+                <div className="mt-3">
                 <BuyBox
                   productId={p.id}
                   priceLabel={formatMoney(price, p.currency)}
@@ -169,7 +183,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pa
                   back={back}
                   disabled={user && seller.userId === user.id ? "هذا منتج من متجرك." : undefined}
                 />
-              </div>
+                </div>
+              </details>
             </div>
             <Link href={`/stores/${store.slug}`} className="card tilt flex items-center gap-4 bg-mint p-4">
               {store.logoUrl ? (

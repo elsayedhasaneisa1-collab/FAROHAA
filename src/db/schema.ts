@@ -1,5 +1,6 @@
 import {
   boolean,
+  numeric,
   index,
   integer,
   jsonb,
@@ -19,7 +20,10 @@ export type MediaPurpose =
   | "customization_photo"
   | "template_cover"
   | "library_asset"
-  | "avatar";
+  | "avatar"
+  | "product_image"
+  | "design_file"
+  | "payment_proof";
 export type MediaProvider = "supabase" | "catbox" | "external" | "legacy_local";
 export type OrderStatus = "pending" | "under_review" | "paid" | "completed" | "failed" | "cancelled" | "refunded";
 export type LicenseType = "personal" | "commercial" | "enterprise";
@@ -265,6 +269,10 @@ export const orders = pgTable(
     adminNote: text("admin_note").notNull().default(""),
     reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    downloadCount: integer("download_count").notNull().default(0),
+    buyerId: uuid("buyer_id"),
+    productId: uuid("product_id"),
+    pricePaid: numeric("price_paid", { precision: 12, scale: 2 }),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -485,6 +493,11 @@ export const products = pgTable(
     currency: text("currency").notNull().default("EGP"),
     status: text("status").$type<ProductStatus>().notNull().default("pending"),
     rejectionReason: text("rejection_reason").notNull().default(""),
+    shopId: uuid("shop_id"),
+    isActive: boolean("is_active").notNull().default(true),
+    isOneTime: boolean("is_one_time").notNull().default(false),
+    downloadFileUrl: text("download_file_url").notNull().default(""),
+    downloadLimit: integer("download_limit").notNull().default(5),
     salesCount: integer("sales_count").notNull().default(0),
     ratingAvg: integer("rating_avg_x100").notNull().default(0),
     ratingCount: integer("rating_count").notNull().default(0),
@@ -536,8 +549,9 @@ export const sellerWallets = pgTable("seller_wallets", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const walletTransactions = pgTable(
-  "wallet_transactions",
+/** Seller-side ledger (renamed: the customer ledger now owns `wallet_transactions`). */
+export const sellerWalletTransactions = pgTable(
+  "seller_wallet_transactions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     sellerId: uuid("seller_id").notNull().references(() => sellers.id, { onDelete: "restrict" }),
@@ -570,6 +584,10 @@ export const withdrawalRequests = pgTable(
     transferReference: text("transfer_reference").notNull().default(""),
     reviewedBy: uuid("reviewed_by").references(() => users.id, { onDelete: "set null" }),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    downloadCount: integer("download_count").notNull().default(0),
+    buyerId: uuid("buyer_id"),
+    productId: uuid("product_id"),
+    pricePaid: numeric("price_paid", { precision: 12, scale: 2 }),
     paidAt: timestamp("paid_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -650,8 +668,133 @@ export type Store = typeof stores.$inferSelect;
 export type Product = typeof products.$inferSelect;
 export type Commission = typeof commissions.$inferSelect;
 export type SellerWallet = typeof sellerWallets.$inferSelect;
-export type WalletTransaction = typeof walletTransactions.$inferSelect;
+export type SellerWalletTransaction = typeof sellerWalletTransactions.$inferSelect;
 export type WithdrawalRequest = typeof withdrawalRequests.$inferSelect;
 export type Coupon = typeof coupons.$inferSelect;
 export type CouponUsage = typeof couponUsages.$inferSelect;
 export type ProductReview = typeof productReviews.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Wallet / library security layer (see supabase/migrations/20261220_*).
+// These rows are written ONLY by SECURITY DEFINER SQL functions or the admin
+// RPCs; the app is read-only against them.
+// ---------------------------------------------------------------------------
+export type AppRole = "admin" | "seller" | "customer";
+export type WalletTxType = "topup" | "purchase" | "refund" | "adjustment";
+export type TopupMethod = "vodafone_cash" | "instapay" | "bank_transfer";
+export type TopupStatus = "pending" | "approved" | "rejected";
+
+export const userRoles = pgTable("user_roles", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").$type<AppRole>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const wallets = pgTable("wallets", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  balance: numeric("balance", { precision: 12, scale: 2 }).notNull().default("0"),
+  version: integer("version").notNull().default(0),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const customerWalletTransactions = pgTable(
+  "wallet_transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull(),
+    type: text("type").$type<WalletTxType>().notNull(),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    balanceAfter: numeric("balance_after", { precision: 12, scale: 2 }).notNull(),
+    reference: text("reference").notNull(),
+    idempotencyKey: text("idempotency_key"),
+    note: text("note").notNull().default(""),
+    createdBy: uuid("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("wallet_transactions_user_created_idx").on(table.userId, table.createdAt)],
+);
+
+export const auditLog = pgTable("audit_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  actorId: uuid("actor_id"),
+  action: text("action").notNull(),
+  targetType: text("target_type").notNull().default(""),
+  targetId: text("target_id").notNull().default(""),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+  ip: text("ip"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const appConfig = pgTable("config", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<unknown>().notNull().default({}),
+  description: text("description").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const shops = pgTable(
+  "shops",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id").notNull().references(() => users.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    slug: text("slug").unique(),
+    status: text("status").$type<"pending" | "approved" | "suspended">().notNull().default("pending"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("shops_status_idx").on(table.status)],
+);
+
+export const sellerEarnings = pgTable("seller_earnings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  shopId: uuid("shop_id").notNull().references(() => shops.id, { onDelete: "restrict" }),
+  orderId: uuid("order_id").notNull().references(() => orders.id, { onDelete: "restrict" }),
+  amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const topupRequests = pgTable(
+  "topup_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    amount: numeric("amount", { precision: 12, scale: 2 }).notNull(),
+    method: text("method").$type<TopupMethod>().notNull(),
+    payerReference: text("payer_reference").notNull(),
+    proofUrl: text("proof_url").notNull().default(""),
+    status: text("status").$type<TopupStatus>().notNull().default("pending"),
+    note: text("note").notNull().default(""),
+    walletTransactionId: uuid("wallet_transaction_id"),
+    reviewedBy: uuid("reviewed_by"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("topup_requests_status_idx").on(table.status, table.createdAt)],
+);
+
+export const downloadEvents = pgTable("download_events", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  productId: uuid("product_id"),
+  ip: text("ip"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const walletIncidents = pgTable("wallet_incidents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  ledgerSum: numeric("ledger_sum", { precision: 12, scale: 2 }).notNull(),
+  balance: numeric("balance", { precision: 12, scale: 2 }).notNull(),
+  difference: numeric("difference", { precision: 12, scale: 2 }).notNull(),
+  resolved: boolean("resolved").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type AppWallet = typeof wallets.$inferSelect;
+export type CustomerWalletTransaction = typeof customerWalletTransactions.$inferSelect;
+export type TopupRequest = typeof topupRequests.$inferSelect;
+export type Shop = typeof shops.$inferSelect;

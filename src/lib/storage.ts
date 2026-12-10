@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
@@ -13,7 +14,21 @@ import { ImageValidationError, compressImage, validateImageBuffer } from "@/lib/
 // are not configured (local dev / sandbox). Catbox is intentionally removed.
 // =============================================================================
 
-export const STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET?.trim() || "gift-media";
+// Private buckets (signed URLs only):
+//  * farha-media : product images + product design files (compressed to WebP)
+//  * farha-pied  : manual payment proofs (admin-only)
+export const MEDIA_BUCKET = process.env.SUPABASE_MEDIA_BUCKET?.trim() || "farha-media";
+export const PROOFS_BUCKET = process.env.SUPABASE_PROOFS_BUCKET?.trim() || "farha-pied";
+export const STORAGE_BUCKET = MEDIA_BUCKET;
+
+export function bucketForPurpose(purpose: MediaPurpose): string {
+  return purpose === "payment_proof" ? PROOFS_BUCKET : MEDIA_BUCKET;
+}
+
+/** True when the purpose is paid content that must never be served directly. */
+export function isPrivatePaidPurpose(purpose: MediaPurpose): boolean {
+  return purpose === "design_file" || purpose === "payment_proof";
+}
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type RecordedUploadResult = {
@@ -27,30 +42,44 @@ export type RecordedUploadResult = {
   deduplicated: boolean;
 };
 
-let bucketReady: Promise<boolean> | null = null;
+const bucketReady = new Map<string, Promise<boolean>>();
 
-async function ensureBucket(): Promise<boolean> {
+async function ensureBucket(bucket: string): Promise<boolean> {
   const admin = createSupabaseAdminClient();
   if (!admin) return false;
-  if (!bucketReady) {
-    bucketReady = (async () => {
+  if (!bucketReady.has(bucket)) {
+    bucketReady.set(bucket, (async () => {
       try {
-        const { error } = await admin.storage.createBucket(STORAGE_BUCKET, {
-          public: true,
-          fileSizeLimit: 12 * 1024 * 1024,
-          allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"],
+        // Always private: clients only ever receive short-lived signed URLs.
+        const { error } = await admin.storage.createBucket(bucket, {
+          public: false,
+          fileSizeLimit: bucket === PROOFS_BUCKET ? 5 * 1024 * 1024 : 10 * 1024 * 1024,
+          allowedMimeTypes: bucket === PROOFS_BUCKET
+            ? ["image/jpeg", "image/png", "image/webp"]
+            : ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "application/pdf"],
         });
         if (error && !/already exists|duplicate/i.test(error.message)) {
           const { data: buckets } = await admin.storage.listBuckets();
-          return Boolean(buckets?.some((bucket) => bucket.name === STORAGE_BUCKET));
+          return Boolean(buckets?.some((item) => item.name === bucket));
         }
         return true;
       } catch {
         return false;
       }
-    })();
+    })());
   }
-  return bucketReady;
+  return bucketReady.get(bucket) as Promise<boolean>;
+}
+
+/** Signed URL for a private object (default 60s). Server-only. */
+export async function createSignedStorageUrl(fileKey: string, ttlSeconds = 60): Promise<string | null> {
+  const admin = createSupabaseAdminClient();
+  if (!admin) return null;
+  const [bucket, ...rest] = fileKey.split("/");
+  const key = rest.join("/");
+  if (!bucket || !key) return null;
+  const { data, error } = await admin.storage.from(bucket).createSignedUrl(key, Math.min(Math.max(ttlSeconds, 10), 3600));
+  return error || !data ? null : data.signedUrl;
 }
 
 function normalizePurpose(value: unknown): MediaPurpose {
@@ -61,6 +90,9 @@ function normalizePurpose(value: unknown): MediaPurpose {
     "template_cover",
     "library_asset",
     "avatar",
+    "product_image",
+    "design_file",
+    "payment_proof",
   ];
   return typeof value === "string" && (allowed as string[]).includes(value) ? (value as MediaPurpose) : "gift_photo";
 }
@@ -95,24 +127,30 @@ async function persistLocal(buffer: Buffer, ext: string, hash: string): Promise<
   return { url: `/api/media/${filename}`, key: filename };
 }
 
-async function persistSupabase(buffer: Buffer, ext: string, hash: string, userId: string): Promise<{ url: string; key: string } | null> {
+async function persistSupabase(buffer: Buffer, ext: string, hash: string, userId: string, purpose: MediaPurpose): Promise<{ url: string; key: string } | null> {
   const admin = createSupabaseAdminClient();
   if (!admin) return null;
-  const ready = await ensureBucket();
+  const bucket = bucketForPurpose(purpose);
+  const ready = await ensureBucket(bucket);
   if (!ready) return null;
 
-  const key = `${userId}/${new Date().getFullYear()}/${String(new Date().getMonth() + 1).padStart(2, "0")}/${hash.slice(0, 24)}.${ext}`;
+  // Random object key; paid content is namespaced so direct access is denied.
+  const prefix = isPrivatePaidPurpose(purpose) ? "private/" : "public/";
+  const fileName = `${randomUUID().replaceAll("-", "")}.${ext}`;
+  const key = `${prefix}${userId}/${new Date().getFullYear()}/${String(new Date().getMonth() + 1).padStart(2, "0")}/${fileName}`;
   const { error } = await admin.storage
-    .from(STORAGE_BUCKET)
-    .upload(key, new Uint8Array(buffer), { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: false, cacheControl: "31536000" });
+    .from(bucket)
+    .upload(key, new Uint8Array(buffer), { contentType: `image/${ext === "jpg" ? "jpeg" : ext}`, upsert: false, cacheControl: "private, max-age=31536000" });
 
   if (error && !/already exists|duplicate/i.test(error.message)) {
     // Bucket/policy issue: let the caller fall back to local storage.
     return null;
   }
 
-  const { data } = admin.storage.from(STORAGE_BUCKET).getPublicUrl(key);
-  return { url: data.publicUrl, key };
+  void hash;
+  // Never store a public URL. The app proxies private objects through an
+  // authenticated route that mints short-lived signed URLs.
+  return { url: `/api/media/file?key=${encodeURIComponent(`${bucket}/${key}`)}`, key: `${bucket}/${key}` };
 }
 
 /**
@@ -157,7 +195,7 @@ export async function uploadAndRecordImage(params: {
   }
 
   let stored: { url: string; key: string; provider: "supabase" | "legacy_local" };
-  const remote = await persistSupabase(compressed.buffer, compressed.ext, compressed.sha256Hash, params.userId);
+  const remote = await persistSupabase(compressed.buffer, compressed.ext, compressed.sha256Hash, params.userId, purpose);
   if (remote) {
     stored = { ...remote, provider: "supabase" };
   } else {
@@ -240,7 +278,10 @@ export async function deleteUserMediaAsset(userId: string, assetId: string): Pro
     if (asset.provider === "supabase" && asset.providerFileKey) {
       const admin = createSupabaseAdminClient();
       if (admin) {
-        const { error } = await admin.storage.from(STORAGE_BUCKET).remove([asset.providerFileKey]);
+        const [bucketName, ...objectParts] = asset.providerFileKey.split("/");
+    const removeFrom = objectParts.length ? bucketName : MEDIA_BUCKET;
+    const removeKey = objectParts.length ? objectParts.join("/") : asset.providerFileKey;
+    const { error } = await admin.storage.from(removeFrom).remove([removeKey]);
         remoteDeleted = !error;
       }
     } else if (asset.providerFileKey && /^[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp|gif|avif)$/i.test(asset.providerFileKey)) {

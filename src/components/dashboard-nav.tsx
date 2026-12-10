@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Gift, LayoutDashboard, LogOut, Plus, ShieldCheck, ShoppingBag, Store } from "lucide-react";
+import { Gift, LayoutDashboard, LogOut, Plus, ShieldCheck, ShoppingBag, Store, Wallet } from "lucide-react";
 import { logOutAction } from "@/app/actions";
 import { InstallButton } from "@/components/pwa";
 import { SoundToggle } from "@/components/sound-provider";
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/dashboard/new", label: "اعمل هدية", icon: Plus },
   { href: "/dashboard/purchases", label: "مشترياتي", icon: ShoppingBag },
   { href: "/marketplace", label: "سوق الهدايا", icon: Store },
+  { href: "/wallet", label: "محفظتي", icon: Wallet },
 ];
 
 export function DashboardNav({ userName, email, isOwner = false, isSeller = false }: { userName: string; email: string; isOwner?: boolean; isSeller?: boolean }) {

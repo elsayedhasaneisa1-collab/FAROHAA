@@ -14,7 +14,7 @@ import {
   sellerWallets,
   stores,
   users,
-  walletTransactions,
+  sellerWalletTransactions,
   withdrawalRequests,
 } from "@/db/schema";
 import { SubmitButton } from "@/components/market/client";
@@ -505,10 +505,10 @@ async function FinanceTab() {
       .limit(100),
     db.select({ id: sellers.id, store: stores.name }).from(sellers).innerJoin(stores, eq(stores.sellerId, sellers.id)).orderBy(stores.name),
     db
-      .select({ t: walletTransactions, store: stores.name })
-      .from(walletTransactions)
-      .innerJoin(stores, eq(stores.sellerId, walletTransactions.sellerId))
-      .orderBy(desc(walletTransactions.createdAt))
+      .select({ t: sellerWalletTransactions, store: stores.name })
+      .from(sellerWalletTransactions)
+      .innerJoin(stores, eq(stores.sellerId, sellerWalletTransactions.sellerId))
+      .orderBy(desc(sellerWalletTransactions.createdAt))
       .limit(60),
   ]);
   const open = requests.filter((r) => r.w.status === "pending" || r.w.status === "approved");

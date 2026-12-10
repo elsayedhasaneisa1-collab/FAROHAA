@@ -34,3 +34,14 @@ wallet_transactions, withdrawal_requests, coupons, coupon_usages, product_review
 * Refunds reverse the commission from the seller's balance. Manual settlements adjust `available` with a mandatory note.
 * Every wallet mutation runs in a transaction with `SELECT … FOR UPDATE` and is written to the append-only `wallet_transactions` ledger.
 * Sellers have **read-only** RLS on finance tables and all seller queries are scoped by `seller_id`.
+
+
+## Wallet platform (security layer)
+See `SECURITY.md` and `supabase/migrations/20261220_wallet_library_security.sql`.
+
+* Customers top up manually (`/wallet`), the owner verifies the transfer and credits the
+  wallet from `/owner/wallet`. No gateway, no webhook, no auto-credit.
+* Purchases run through `buy_product()` (price from DB, idempotency key, no overdraft).
+* Test suite: `npx vitest run tests/security.test.ts` (17 checks / 13 required scenarios).
+* Demo data for previews: `npx tsx --tsconfig tsconfig.json scripts/seed-demo.ts`
+  (admin@farha.local / seller@farha.local / customer@farha.local — never in production).

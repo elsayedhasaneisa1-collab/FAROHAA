@@ -133,6 +133,9 @@ export function OwnerConsole({
           <p className="mt-1 font-bold text-ink-soft">إحصائيات حقيقية من قاعدة البيانات + إدارة المستخدمين والقوالب والمواقع.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/owner/wallet" className="btn btn-white btn-sm">
+            <ShieldCheck className="size-4" /> المحافظ والشحن اليدوي
+          </Link>
           <Link href="/owner/market" className="btn btn-lime btn-sm">
             <ShieldCheck className="size-4" /> إدارة السوق والبائعين والأرباح
           </Link>

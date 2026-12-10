@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/db";
-import { coupons, productCategories, products, sellers, stores } from "@/db/schema";
+import { coupons, productCategories, products, sellers, shops, stores } from "@/db/schema";
 import { createWithdrawalRequest, FinanceError } from "@/lib/finance";
 import { normalizeCouponCode, parseMoneyToCents, requireActiveSeller, slugify, UUID_RE, type SellerContext } from "@/lib/marketplace";
 import { uploadAndRecordImage } from "@/lib/storage";
@@ -27,12 +27,17 @@ async function sellerOrRedirect(): Promise<SellerContext> {
   }
 }
 
-async function uploadMany(userId: string, files: FormDataEntryValue[], max: number): Promise<string[]> {
+async function uploadMany(
+  userId: string,
+  files: FormDataEntryValue[],
+  max: number,
+  purpose: "product_image" | "design_file" = "product_image",
+): Promise<string[]> {
   const urls: string[] = [];
   for (const f of files) {
     if (!(f instanceof File) || f.size === 0) continue;
     if (urls.length >= max) break;
-    const uploaded = await uploadAndRecordImage({ userId, file: f, purpose: "library_asset" });
+    const uploaded = await uploadAndRecordImage({ userId, file: f, purpose });
     urls.push(uploaded.url);
   }
   return urls;
@@ -101,14 +106,15 @@ export async function saveProductAction(fd: FormData): Promise<void> {
   let newImages: string[] = [];
   let newDesigns: string[] = [];
   try {
-    newImages = await uploadMany(ctx.user.id, fd.getAll("images"), Math.max(0, 8 - keepImages.length));
-    newDesigns = await uploadMany(ctx.user.id, fd.getAll("designs"), Math.max(0, 8 - keepDesigns.length));
+    newImages = await uploadMany(ctx.user.id, fd.getAll("images"), Math.max(0, 8 - keepImages.length), "product_image");
+    newDesigns = await uploadMany(ctx.user.id, fd.getAll("designs"), Math.max(0, 8 - keepDesigns.length), "design_file");
   } catch (e) {
     redirect(withMsg(formPath, "err", e instanceof Error ? e.message : "تعذر رفع الملفات."));
   }
   const images = [...keepImages, ...newImages];
   if (intent === "pending" && images.length === 0) redirect(withMsg(formPath, "err", "أضف صورة واحدة على الأقل قبل الإرسال للمراجعة."));
 
+  const designFiles = [...keepDesigns, ...newDesigns];
   const values = {
     title,
     description,
@@ -118,7 +124,11 @@ export async function saveProductAction(fd: FormData): Promise<void> {
     features,
     previewVideoUrl,
     images,
-    designFiles: [...keepDesigns, ...newDesigns],
+    designFiles,
+    // The paid deliverable lives in the private farha-media bucket.
+    downloadFileUrl: designFiles[0] ?? existing?.downloadFileUrl ?? "",
+    isOneTime: str(fd, "isOneTime") === "1",
+    isActive: true,
     priceCents: priceCents as number,
     salePriceCents,
     saleStartsAt: saleStartsAt as Date | null,
@@ -133,7 +143,8 @@ export async function saveProductAction(fd: FormData): Promise<void> {
     await db.update(products).set(values).where(and(eq(products.id, existing.id), eq(products.sellerId, ctx.seller.id)));
   } else {
     const slug = `${slugify(title) || "gift"}-${randomBytes(3).toString("hex")}`;
-    await db.insert(products).values({ ...values, slug, sellerId: ctx.seller.id, storeId: ctx.store.id });
+    const [shopRow] = await db.select({ id: shops.id }).from(shops).where(eq(shops.ownerId, ctx.user.id)).limit(1);
+    await db.insert(products).values({ ...values, slug, sellerId: ctx.seller.id, storeId: ctx.store.id, shopId: shopRow?.id ?? null });
   }
   revalidatePath("/seller/products");
   revalidatePath("/owner/market");

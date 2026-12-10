@@ -10,6 +10,7 @@ import { SubmitButton } from "@/components/market/client";
 import { Flash, StatusChip } from "@/components/market/ui";
 import { cancelOrderAction, customizeGiftAction, submitPaymentAction, submitReviewAction } from "@/app/market-actions";
 import { getCurrentUser } from "@/lib/auth";
+import { createDownloadTicket } from "@/lib/download-link";
 import { formatDateAr, formatMoney, getMarketSettings, ORDER_STATUS_LABELS } from "@/lib/marketplace";
 
 export const dynamic = "force-dynamic";
@@ -121,6 +122,11 @@ export default async function OrderPage({ params, searchParams }: { params: Para
                           <SubmitButton className="btn btn-flame">{token ? "حفظ التعديلات" : "إنشاء رابط الهدية"}</SubmitButton>
                         </form>
                       </details>
+                      {product.downloadFileUrl ? (
+                        <a href={`/api/download?order=${order.id}&t=${encodeURIComponent(createDownloadTicket(user.id, order.id))}`} target="_blank" rel="noreferrer" className="btn btn-lime btn-sm">
+                          <FileDown className="size-4" /> تحميل الملف المدفوع (رابط قصير الأجل)
+                        </a>
+                      ) : null}
                       {product.designFiles.length ? (
                         <div>
                           <p className="label">ملفات التصميم</p>

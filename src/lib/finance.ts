@@ -8,7 +8,7 @@ import {
   orders,
   products,
   sellerWallets,
-  walletTransactions,
+  sellerWalletTransactions,
   withdrawalRequests,
   type WalletBucket,
 } from "@/db/schema";
@@ -53,7 +53,7 @@ export async function applyWalletMoves(tx: Tx, sellerId: string, moves: WalletMo
     const column = BUCKET_COLUMN[move.bucket];
     next[column] = next[column] + move.amountCents;
     if (move.bucket !== "available" && next[column] < 0) throw new FinanceError("رصيد غير كافٍ لإتمام العملية");
-    await tx.insert(walletTransactions).values({
+    await tx.insert(sellerWalletTransactions).values({
       sellerId,
       type: move.type,
       bucket: move.bucket,

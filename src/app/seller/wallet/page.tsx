@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { commissions, orders, sellerWallets, walletTransactions, withdrawalRequests } from "@/db/schema";
+import { commissions, orders, sellerWallets, sellerWalletTransactions, withdrawalRequests } from "@/db/schema";
 import { SubmitButton } from "@/components/market/client";
 import { Flash, PageTitle, StatusChip } from "@/components/market/ui";
 import { StatCard } from "@/components/ui";
@@ -34,7 +34,7 @@ export default async function SellerWallet({ searchParams }: { searchParams: SP 
   const [[wallet], withdrawals, ledger, comms, settings] = await Promise.all([
     db.select().from(sellerWallets).where(eq(sellerWallets.sellerId, sellerId)),
     db.select().from(withdrawalRequests).where(eq(withdrawalRequests.sellerId, sellerId)).orderBy(desc(withdrawalRequests.createdAt)).limit(50),
-    db.select().from(walletTransactions).where(eq(walletTransactions.sellerId, sellerId)).orderBy(desc(walletTransactions.createdAt)).limit(100),
+    db.select().from(sellerWalletTransactions).where(eq(sellerWalletTransactions.sellerId, sellerId)).orderBy(desc(sellerWalletTransactions.createdAt)).limit(100),
     db
       .select({ c: commissions, number: orders.orderNumber })
       .from(commissions)
