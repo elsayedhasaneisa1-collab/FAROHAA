@@ -474,11 +474,21 @@ export async function reactToGiftAction(token: string, reaction: string, reply: 
   if (!REACTIONS.includes(reaction)) return { ok: false, error: "اختار رد فعل من الموجودين." };
 
   const [gift] = await db
-    .select({ id: gifts.id, openedAt: gifts.openedAt })
+    .select({
+      id: gifts.id,
+      openedAt: gifts.openedAt,
+      linkId: giftLinks.id,
+      linkActive: giftLinks.isActive,
+      linkExpiresAt: giftLinks.expiresAt,
+    })
     .from(gifts)
+    .leftJoin(giftLinks, and(eq(giftLinks.giftId, gifts.id), eq(giftLinks.token, gifts.token)))
     .where(and(eq(gifts.token, token), eq(gifts.status, "published")))
     .limit(1);
   if (!gift) return { ok: false, error: NOT_FOUND };
+  if (gift.linkId && (!gift.linkActive || (gift.linkExpiresAt && gift.linkExpiresAt.getTime() <= Date.now()))) {
+    return { ok: false, error: NOT_FOUND };
+  }
   if (!gift.openedAt) return { ok: false, error: "افتح الهدية الأول." };
 
   const cleanReply = String(reply ?? "").trim().slice(0, 280);

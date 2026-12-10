@@ -8,6 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
   return [
     { url: `${origin}/`, lastModified, changeFrequency: "weekly", priority: 1 },
+    { url: `${origin}/templates`, lastModified, changeFrequency: "weekly", priority: 0.9 },
     { url: `${origin}/signup`, lastModified, changeFrequency: "monthly", priority: 0.8 },
     { url: `${origin}/login`, lastModified, changeFrequency: "monthly", priority: 0.3 },
   ];

@@ -238,7 +238,7 @@ export function GiftUnwrapper({ gift }: { gift: GiftPayload }) {
               extraUrl={surprise.surpriseUrl || undefined}
             />
 
-            <GiftShare recipient={gift.recipientName} />
+            <GiftShare recipient={gift.recipientName} templateId={gift.template} />
             <ReactionPanel token={gift.token} senderName={gift.senderName} />
 
             <div className="mt-8 flex flex-wrap justify-center gap-3">

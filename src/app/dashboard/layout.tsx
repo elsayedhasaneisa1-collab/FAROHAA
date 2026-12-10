@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { DashboardNav } from "@/components/dashboard-nav";
 
@@ -11,7 +10,9 @@ export const metadata: Metadata = {
 
 export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
-  if (!user) redirect("/signup?next=/dashboard/new");
+  // Page-level guards can retain the requested destination (including a template
+  // selection) when redirecting to auth, instead of losing query parameters here.
+  if (!user) return <main className="min-h-screen w-full overflow-x-clip">{children}</main>;
 
   return (
     <div className="min-h-screen w-full overflow-x-clip lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">

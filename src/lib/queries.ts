@@ -26,8 +26,8 @@ export async function getAppOrigin(): Promise<string> {
 
 /**
  * Fetches active template definitions from PostgreSQL/Supabase and maps them onto the
- * existing GiftTemplate shape used by GiftBuilder. Falls back to TEMPLATES only if the
- * catalog table has not been seeded yet.
+ * existing GiftTemplate shape used by GiftBuilder. The code fallback is used only
+ * when the catalog is empty or unavailable; new built-ins are added through SQL seed migrations.
  */
 export async function getActiveTemplates(): Promise<GiftTemplate[]> {
   try {

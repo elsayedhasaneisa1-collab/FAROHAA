@@ -5,14 +5,18 @@ import { gifts } from "@/db/schema";
 import { GiftBuilder, type EditableGift } from "@/components/gift-builder";
 import { getCurrentUser } from "@/lib/auth";
 import { getActiveTemplates, getAppOrigin } from "@/lib/queries";
+import { isTemplateId } from "@/lib/templates";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function NewGiftPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/signup?next=/dashboard/new");
+export default async function NewGiftPage({ searchParams }: { searchParams: Promise<{ edit?: string; template?: string }> }) {
+  const [{ edit, template }, user] = await Promise.all([searchParams, getCurrentUser()]);
+  if (!user) {
+    const destination = isTemplateId(template) ? `/dashboard/new?template=${encodeURIComponent(template)}` : "/dashboard/new";
+    redirect(`/signup?next=${encodeURIComponent(destination)}`);
+  }
 
-  const [{ edit }, origin, templates] = await Promise.all([searchParams, getAppOrigin(), getActiveTemplates()]);
+  const [origin, templates] = await Promise.all([getAppOrigin(), getActiveTemplates()]);
 
   let initialGift: EditableGift | undefined;
   if (edit) {
@@ -38,5 +42,13 @@ export default async function NewGiftPage({ searchParams }: { searchParams: Prom
     };
   }
 
-  return <GiftBuilder sender={user.name} origin={origin} templates={templates} initialGift={initialGift} />;
+  return (
+    <GiftBuilder
+      sender={user.name}
+      origin={origin}
+      templates={templates}
+      initialGift={initialGift}
+      initialTemplate={isTemplateId(template) ? template : undefined}
+    />
+  );
 }

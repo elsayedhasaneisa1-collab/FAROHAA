@@ -20,11 +20,13 @@ const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeS
 const PREVIEW_FALLBACK = "دي رسالة تجريبية من فرحة ديجيتال — اكتب رسالتك في الاستوديو وهتظهر مكانها في تجربة الهدية.";
 
 const MESSAGE_META: Record<string, { label: string; placeholder: string }> = {
-  royal: { label: "نص الدعوة الملكية *", placeholder: "نص راقٍ يظهر داخل الدعوة الملكية..." },
+  royal: { label: "رسالتك الملكية *", placeholder: "اكتب كلمات أنيقة تليق بهديتك..." },
   soft: { label: "رسالة الذكريات *", placeholder: "اكتب رسالة رومانسية تظهر في مشاهد الذكريات..." },
   editorial: { label: "النص التحريري *", placeholder: "عنوان أو اقتباس أو قصة قصيرة بأسلوب المجلات..." },
   cinematic: { label: "النص السينمائي *", placeholder: "جملة تظهر في المشاهد السينمائية..." },
   minimal: { label: "الرسالة الهادئة *", placeholder: "كلمات قليلة وأنيقة..." },
+  eid: { label: "تهنئة العيد *", placeholder: "اكتب تهنئة تحب توصلها في العيد..." },
+  graduation: { label: "رسالة الفخر *", placeholder: "احكي له قد إيه أنت فخور بمشواره..." },
   christmas: {
     label: "رسالة سانتا / رسالة الكريسماس *",
     placeholder: "مثلاً: كل سنة وأنت بألف خير! عيد ميلاد مجيد وسنة جديدة مليانة فرحة...",
@@ -59,16 +61,18 @@ export function GiftBuilder({
   origin,
   templates,
   initialGift,
+  initialTemplate,
 }: {
   sender: string;
   origin: string;
   templates?: GiftTemplate[];
   initialGift?: EditableGift;
+  initialTemplate?: string;
 }) {
   const router = useRouter();
   const catalog = templates && templates.length > 0 ? templates : TEMPLATES;
-  const startTemplate =
-    (initialGift ? catalog.find((t) => t.id === initialGift.template) : undefined) ?? catalog[0];
+  const requestedTemplate = initialGift?.template ?? initialTemplate;
+  const startTemplate = (requestedTemplate ? catalog.find((t) => t.id === requestedTemplate) : undefined) ?? catalog[0];
   const [templateId, setTemplateId] = useState<GiftTemplate["id"]>(startTemplate.id);
   const template = catalog.find((t) => t.id === templateId) ?? catalog[0];
 
@@ -234,9 +238,9 @@ export function GiftBuilder({
   return (
     <div className="space-y-8">
       <header>
-        <Chip tone="peach"><Sparkles className="size-3.5" /> استوديو القوالب · 6 قوالب مجانية</Chip>
+        <Chip tone="peach"><Sparkles className="size-3.5" /> استوديو القوالب · {catalog.length} تجارب مجانية</Chip>
         <h1 className="mt-4 font-display text-[clamp(2.5rem,5vw,4rem)] leading-tight">اختار هويتك، واصنع تجربة.</h1>
-        <p className="mt-2 text-lg text-ink-soft">خمسة قوالب احترافية بهويات بصرية مختلفة + Christmas Magic — كلها مجانية وقابلة للتخصيص والنشر.</p>
+        <p className="mt-2 text-lg text-ink-soft">هويات بصرية مختلفة، ومعايدات أصلية للعيد ورسائل فخر للإنجاز — كلها قابلة للتخصيص والنشر مجاناً.</p>
       </header>
 
       {/* Template gallery */}

@@ -177,7 +177,7 @@ CREATE TABLE IF NOT EXISTS public.library_items (
   CONSTRAINT library_items_asset_url_check CHECK (asset_url = '' OR asset_url ~* '^https?://')
 );
 
--- 2.7 Catalog seed: six free FAROHAA templates (five premium identities + Christmas).
+-- 2.7 Catalog seed: eight free FAROHAA templates, including original Eid and graduation experiences.
 -- Hardened for older/parallel installs whose catalog tables predate this shape.
 
 -- 2.7.0 Non-destructive compatibility repair for divergent old catalog tables.
@@ -216,7 +216,7 @@ ALTER TABLE public.templates ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL
 ALTER TABLE public.templates ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 0;
 
 INSERT INTO public.template_categories (slug, name_ar, description, icon, sort_order, is_active)
-VALUES ('premium', 'قوالب فرحة المميزة', 'خمسة قوالب مجانية بهويات بصرية مختلفة + الكريسماس', '✨', 1, true)
+VALUES ('premium', 'قوالب فرحة المميزة', 'قوالب أصلية بهويات متنوعة للهدايا الشخصية', '✨', 1, true)
 ON CONFLICT (slug) DO UPDATE
   SET name_ar = EXCLUDED.name_ar, description = EXCLUDED.description, icon = EXCLUDED.icon,
       sort_order = EXCLUDED.sort_order, is_active = EXCLUDED.is_active;
@@ -251,7 +251,25 @@ INSERT INTO public.templates (
  'linear-gradient(165deg,#EAF6FF 0%,#DCEBFF 46%,#F8E7C6 125%)','#C81E3A','#F6C453','#F7FBFF','افتح مفاجأتك','اتنقل بين المشاهد',
  '["مشهد افتتاحي","رسالة سانتا","صندوق مفاجأة","ثلوج وأمنية سنة"]'::jsonb,
  '{"letterTitle":"رسالة سانتا 🎅","signature":"","photoUrl":"","photos":[],"giftMessage":"","newYearWish":""}'::jsonb,
- true,0,'EGP',true,6)
+ true,0,'EGP',true,6),
+('eid', (SELECT id FROM public.template_categories WHERE slug='premium'),
+ 'Eid Moments — فرحة العيد','هلال مرسوم وحكاية عيد من صورك وكلماتك',
+ 'تجربة معايدة من ثلاثة مشاهد: افتتاحية هلالية مرحة، رسالة شخصية مع صور العيد، وختام بأمنية ورابط مفاجأة اختياري.',
+ '🌙','العيد','stars',
+ 'linear-gradient(165deg,#F6F1E7 0%,#C9B8FF 58%,#D9FF4F 130%)','#151311','#D9FF4F','#F6F1E7',
+ 'افتح تهنئة العيد','من الهلال إلى حكايتكم',
+ '["هلال مرسوم بحركة ناعمة","تهنئة ومعرض صور","أمنية ختامية","رابط مفاجأة اختياري"]'::jsonb,
+ '{"themeAccent":"#D9FF4F","headline":"العيد أحلى بيك","subtitle":"","closing":"","gallery":[]}'::jsonb,
+ true,0,'EGP',true,7),
+('graduation', (SELECT id FROM public.template_categories WHERE slug='premium'),
+ 'The Milestone — مشوار إنجاز','محطات الرحلة ورسالة فخر للحظة الوصول',
+ 'هدية تخرج وإنجاز تحكي المشوار في محطات قابلة للتعديل، وتختم برسالة فخر وتشجيع للخطوة القادمة.',
+ '🎓','نجاح وإنجاز','confetti',
+ 'linear-gradient(165deg,#F6F1E7 0%,#9FD8FF 56%,#D9FF4F 130%)','#151311','#FF5A36','#F6F1E7',
+ 'افتح رسالة الفخر','كل محطة قرّبتك من لحظتك',
+ '["افتتاحية للحظة الوصول","خط زمني لمحطات الرحلة","رسالة فخر شخصية","ختام يحتفل بالخطوة القادمة"]'::jsonb,
+ '{"themeAccent":"#FF5A36","headline":"من أول خطوة للحظة الوصول","subtitle":"","closing":"","gallery":[],"timeline":[]}'::jsonb,
+ true,0,'EGP',true,8)
 ON CONFLICT (id) DO UPDATE SET
   category_id = EXCLUDED.category_id, name = EXCLUDED.name, tagline = EXCLUDED.tagline,
   description = EXCLUDED.description, emoji = EXCLUDED.emoji, occasion = EXCLUDED.occasion,
@@ -288,10 +306,8 @@ ALTER TABLE public.gifts ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT '
 ALTER TABLE public.gifts ADD COLUMN IF NOT EXISTS published_at timestamptz DEFAULT now();
 ALTER TABLE public.gifts ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
--- All legacy template keys are normalized to the current Christmas Magic template.
-UPDATE public.gifts
-SET template = 'christmas'
-WHERE template IS DISTINCT FROM 'christmas';
+-- Preserve existing gift.template values. The foreign key is added only when every
+-- current gift already references a seeded catalog row; no gift data is rewritten.
 
 DO $$
 BEGIN
@@ -1226,8 +1242,8 @@ GRANT EXECUTE ON FUNCTION public.react_to_gift_by_token(text, text, text) TO ano
 
 
 -- -----------------------------------------------------------------------------
--- 8. Catalog compatibility — the current FAROHAA catalog ships six free
--- templates (Royal / Soft / Editorial / Cinematic / Minimal + Christmas Magic).
+-- 8. Catalog compatibility — the current FAROHAA catalog ships eight free
+-- templates, including original Eid and graduation gift experiences.
 -- Legacy gift template ids are resolved safely by src/lib/templates.ts at read
 -- time, so published gifts are never rewritten or deleted by this migration.
 -- -----------------------------------------------------------------------------

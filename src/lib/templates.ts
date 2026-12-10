@@ -3,14 +3,14 @@
 
 export type EffectId = "confetti" | "hearts" | "stars";
 
-export type TemplateId = "royal" | "soft" | "editorial" | "cinematic" | "minimal" | "christmas";
+export type TemplateId = "royal" | "soft" | "editorial" | "cinematic" | "minimal" | "christmas" | "eid" | "graduation";
 
 export type TemplatePhoto = { id: string; url: string; caption?: string };
 export type MemoryItem = { id: string; date: string; title: string; text?: string; description?: string; photo?: string };
 
 /** All template-specific optional data. The core personal message lives in gifts.message. */
 export type GiftConfig = {
-  // Shared rich customization used by the five premium templates + Christmas.
+  // Shared rich customization used by the built-in gallery and occasion templates.
   themeAccent?: string;
   themeFont?: "display" | "sans";
   headline?: string;
@@ -63,7 +63,7 @@ export const TEMPLATES: GiftTemplate[] = [
     id: "royal",
     name: "Royal Elegance",
     tagline: "هوية ملكية عاجية وذهبية بزخارف راقية",
-    description: "تجربة دعوة ملكية فاخرة: Hero سينمائي داكن بذهب لامع، زخارف وأركان مزخرفة، معرض صور بإطارات ذهبية، وحركات ظهور ناعمة.",
+    description: "تجربة هدية ملكية فاخرة: افتتاحية داكنة بلمسات ذهبية، معرض صور بإطارات أنيقة، ورسالة تظهر على مراحل.",
     emoji: "👑",
     occasion: "مناسبة راقية",
     effect: "stars",
@@ -72,7 +72,7 @@ export const TEMPLATES: GiftTemplate[] = [
     accent: "#C9A24B",
     soft: "#FBF6E9",
     features: ["Hero ملكي سينمائي", "زخارف ذهبية وأركان كلاسيكية", "معرض صور فاخر", "حركات ظهور ناعمة"],
-    closedCta: "افتح الدعوة الملكية",
+    closedCta: "افتح هديتك الملكية",
     stageHint: "استعرض المشاهد الملكية",
   },
   {
@@ -97,7 +97,7 @@ export const TEMPLATES: GiftTemplate[] = [
     tagline: "مستوحى من المجلات العالمية بتايبوغرافي قوية",
     description: "توزيع غير تقليدي، عناوين ضخمة، مساحات بيضاء مدروسة، صور بأحجام مختلفة، وتكوينات بصرية مميزة بأسلوب المجلات.",
     emoji: "📰",
-    occasion: "دعوة عصرية",
+    occasion: "مفاجأة عصرية",
     effect: "confetti",
     pageBg: "linear-gradient(165deg,#FFFFFF 0%,#F2F1EC 55%,#E7E4DA 130%)",
     primary: "#151311",
@@ -136,7 +136,7 @@ export const TEMPLATES: GiftTemplate[] = [
     accent: "#B79B5E",
     soft: "#F7F5EF",
     features: ["مساحات واسعة", "تفاصيل ذهبية دقيقة", "خطوط رفيعة راقية", "تصميم بلا ازدحام"],
-    closedCta: "افتح الدعوة الهادئة",
+    closedCta: "افتح هديتك الهادئة",
     stageHint: "استمتع بالتفاصيل البسيطة",
   },
   {
@@ -155,6 +155,38 @@ export const TEMPLATES: GiftTemplate[] = [
     features: ["مشهد افتتاحي سينمائي", "رسالة سانتا وظرف تفاعلي", "صندوق مفاجأة ثلاثي الأبعاد", "ثلوج وإضاءة وأمنية سنة جديدة"],
     closedCta: "افتح مفاجأتك",
     stageHint: "اتنقل بين المشاهد: الرسالة، الصندوق، وأمنية السنة",
+  },
+  {
+    id: "eid",
+    name: "Eid Moments — فرحة العيد",
+    tagline: "هلال مرسوم وحكاية عيد من صورك وكلماتك",
+    description: "تجربة معايدة من ثلاثة مشاهد: افتتاحية هلالية مرحة، رسالة شخصية مع صور العيد، وختام بأمنية ورابط مفاجأة اختياري.",
+    emoji: "🌙",
+    occasion: "العيد",
+    effect: "stars",
+    pageBg: "linear-gradient(165deg,#F6F1E7 0%,#C9B8FF 58%,#D9FF4F 130%)",
+    primary: "#151311",
+    accent: "#D9FF4F",
+    soft: "#F6F1E7",
+    features: ["هلال مرسوم بحركة ناعمة", "تهنئة ومعرض صور", "أمنية ختامية", "رابط مفاجأة اختياري"],
+    closedCta: "افتح تهنئة العيد",
+    stageHint: "من الهلال إلى حكايتكم",
+  },
+  {
+    id: "graduation",
+    name: "The Milestone — مشوار إنجاز",
+    tagline: "محطات الرحلة ورسالة فخر للحظة الوصول",
+    description: "هدية تخرج وإنجاز تحكي المشوار في محطات قابلة للتعديل، وتختم برسالة فخر وتشجيع للخطوة القادمة.",
+    emoji: "🎓",
+    occasion: "نجاح وإنجاز",
+    effect: "confetti",
+    pageBg: "linear-gradient(165deg,#F6F1E7 0%,#9FD8FF 56%,#D9FF4F 130%)",
+    primary: "#151311",
+    accent: "#FF5A36",
+    soft: "#F6F1E7",
+    features: ["افتتاحية للحظة الوصول", "خط زمني لمحطات الرحلة", "رسالة فخر شخصية", "ختام يحتفل بالخطوة القادمة"],
+    closedCta: "افتح رسالة الفخر",
+    stageHint: "كل محطة قرّبتك من لحظتك",
   },
 ];
 
@@ -177,6 +209,10 @@ export function defaultConfig(id: TemplateId | string = "royal"): GiftConfig {
         giftMessage: "",
         newYearWish: "",
       };
+    case "eid":
+      return { themeAccent: "#D9FF4F", headline: "العيد أحلى بيك", subtitle: "", closing: "", gallery: [] };
+    case "graduation":
+      return { themeAccent: "#FF5A36", headline: "من أول خطوة للحظة الوصول", subtitle: "", closing: "", gallery: [], timeline: [] };
     case "royal":
     default:
       return { themeAccent: "#C9A24B", themeFont: "display", headline: "", subtitle: "", closing: "", gallery: [] };

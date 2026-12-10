@@ -3,7 +3,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { UploadImage, type UploadPurpose } from "./shared";
-import { uid, type GiftConfig, type MemoryItem, type TemplatePhoto } from "@/lib/templates";
+import { getTemplate, uid, type GiftConfig, type MemoryItem, type TemplatePhoto } from "@/lib/templates";
 
 type SetConfig = Dispatch<SetStateAction<GiftConfig>>;
 
@@ -135,10 +135,11 @@ function TimelineEditor({ items, onChange }: { items: MemoryItem[]; onChange: (i
 function PremiumEditor({ id, config, setConfig }: { id: string; config: GiftConfig; setConfig: SetConfig }) {
   const set = (patch: Partial<GiftConfig>) => setConfig((c) => ({ ...c, ...patch }));
   const isSoft = id === "soft";
+  const isGraduation = id === "graduation";
 
   return (
     <div className="rise-in rounded-3xl border-2 border-dashed border-ink/50 bg-paper/50 p-4">
-      <p className="font-display text-xl">تخصيص قالب {id}</p>
+      <p className="font-display text-xl">تخصيص قالب {getTemplate(id).name}</p>
 
       <Label>اللون المميز للقالب</Label>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -169,9 +170,9 @@ function PremiumEditor({ id, config, setConfig }: { id: string; config: GiftConf
       <Label>معرض الصور (اختياري — يظهر داخل مشاهد القالب)</Label>
       <PhotoListEditor photos={config.gallery ?? []} onChange={(gallery) => set({ gallery })} />
 
-      {isSoft ? (
+      {isSoft || isGraduation ? (
         <>
-          <Label>تايم لاين الذكريات</Label>
+          <Label>{isGraduation ? "محطات مشوار الإنجاز" : "تايم لاين الذكريات"}</Label>
           <TimelineEditor items={config.timeline ?? []} onChange={(timeline) => set({ timeline })} />
         </>
       ) : null}
@@ -208,7 +209,7 @@ function ChristmasEditor({ config, setConfig }: { config: GiftConfig; setConfig:
 
 export function TemplateEditor({ id, config, setConfig }: { id: string; config: GiftConfig; setConfig: SetConfig }) {
   if (id === "christmas") return <ChristmasEditor config={config} setConfig={setConfig} />;
-  if (["royal", "soft", "editorial", "cinematic", "minimal"].includes(id)) {
+  if (["royal", "soft", "editorial", "cinematic", "minimal", "eid", "graduation"].includes(id)) {
     return <PremiumEditor id={id} config={config} setConfig={setConfig} />;
   }
   return null;

@@ -7,16 +7,7 @@ import { ArrowLeft, Gift } from "lucide-react";
 import { logInAction, signUpAction } from "@/app/actions";
 import { Chip, Logo } from "@/components/ui";
 import { playSound } from "@/lib/sound";
-
-function safeNext(raw: string | null): string {
-  if (!raw) return "/dashboard";
-  const value = raw.trim();
-  if (!value.startsWith("/dashboard") || value.startsWith("//") || value.includes("\\")) return "/dashboard";
-  if (/[\r\n\0]/.test(value) || value.length > 300) return "/dashboard";
-  const rest = value.slice("/dashboard".length);
-  if (rest && !rest.startsWith("/") && !rest.startsWith("?")) return "/dashboard";
-  return value;
-}
+import { safeDashboardDestination } from "@/lib/safe-navigation";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -24,7 +15,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const isSignup = mode === "signup";
-  const destination = safeNext(search.get("next"));
+  const destination = safeDashboardDestination(search.get("next"));
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

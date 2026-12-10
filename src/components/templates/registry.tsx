@@ -2,6 +2,7 @@
 
 import type { GiftConfig, TemplateId } from "@/lib/templates";
 import { ChristmasTemplate } from "./christmas-template";
+import { EidGiftTemplate, GraduationGiftTemplate } from "./local-occasions";
 import {
   CinematicExperienceTemplate,
   ModernEditorialTemplate,
@@ -51,6 +52,10 @@ export function TemplateRuntime({
       return <CinematicExperienceTemplate {...props} />;
     case "minimal":
       return <MinimalLuxuryTemplate {...props} />;
+    case "eid":
+      return <EidGiftTemplate {...props} />;
+    case "graduation":
+      return <GraduationGiftTemplate {...props} />;
     case "christmas":
     default:
       // Unknown/legacy ids safely render the current flagship Christmas experience.

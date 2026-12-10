@@ -136,7 +136,7 @@ export function RoyalEleganceTemplate({ recipient, sender, message, config, extr
           <div className="pointer-events-none absolute bottom-5 right-5 size-10 rounded-br-3xl border-b-2 border-r-2 border-[#E7CE85]/70" />
 
           <span className="xmas-glow relative grid size-28 place-items-center rounded-full border-2 border-[#E7CE85] bg-[#C9A24B]/15 text-7xl shadow-[0_0_50px_rgba(201,162,75,.35)]">👑</span>
-          <p className="chip relative mt-7 border-[#E7CE85]/60 bg-transparent text-[#F1DDA6]">ROYAL INVITATION</p>
+          <p className="chip relative mt-7 border-[#E7CE85]/60 bg-transparent text-[#F1DDA6]">ROYAL GIFT</p>
           <h2 className="xmas-name relative mt-5 max-w-full text-balance font-display text-[clamp(3rem,10vw,5.4rem)] leading-[1.02] text-[#F6E7B8]">
             {recipient || "ضيفنا الكريم"}
           </h2>
@@ -146,10 +146,10 @@ export function RoyalEleganceTemplate({ recipient, sender, message, config, extr
             <span className="h-px w-14 bg-[#C9A24B]/70" />
           </div>
           <p className="relative mt-4 max-w-md text-balance text-base font-bold leading-8 text-[#F3E7C6]/85 sm:text-lg">
-            دعوة ملكية خاصة إلى أمسية استثنائية من الأناقة والفرح — مقدمة من {sender || "عائلتك"}.
+            لحظة خاصة من {sender || "شخص يحبك"}، معمولة بعناية عشان تفرّحك.
           </p>
           <button type="button" onClick={() => { setStep(1); fx.pop("stars"); playSound("open"); }} className="btn btn-lg relative mt-9 border-[#151311] bg-gradient-to-b from-[#F0D488] to-[#C9A24B] text-ink shadow-hard">
-            افتح الدعوة الملكية 👑
+            افتح هديتك الملكية 👑
           </button>
           <div className="relative mt-7"><SceneDots count={3} index={step} onPick={setStep} /></div>
         </div>
@@ -159,7 +159,7 @@ export function RoyalEleganceTemplate({ recipient, sender, message, config, extr
         <div className="scene-enter relative overflow-hidden rounded-[2rem] border-2 border-ink bg-[#FBF6E9] p-6 shadow-hard sm:p-10">
           <div className="pointer-events-none absolute inset-3 rounded-[1.5rem] border-2 border-[#C9A24B]/45" />
           <div className="relative text-center">
-            <p className="font-display text-3xl text-[#8A6A1F]">{config.headline || "دعوة ملكية خاصة"}</p>
+            <p className="font-display text-3xl text-[#8A6A1F]">{config.headline || "هدية ملكية خاصة"}</p>
             <p className="mt-1 text-sm font-bold text-[#8A6A1F]/70">{config.subtitle || "بكل فخر واعتزاز"}</p>
           </div>
 
@@ -168,12 +168,12 @@ export function RoyalEleganceTemplate({ recipient, sender, message, config, extr
           </div>
 
           <p className="relative mx-auto mt-7 max-w-xl whitespace-pre-wrap break-words text-balance text-center text-xl font-semibold leading-[2] text-[#3A2E16]">
-            {message || "يشرفنا حضوركم في أمسيتنا الملكية الخاصة، حيث الأناقة والفرح ولحظات لا تُنسى."}
+            {message || "اخترت لك هذه التفاصيل عشان أقولك إنك غالي، وتستاهل لحظة كلها فرح."}
           </p>
 
           <div className="relative mt-8 flex items-center justify-center gap-3">
             <span className="h-px w-16 bg-[#C9A24B]" />
-            <span className="font-display text-2xl text-[#8A6A1F]">{sender || "صاحب الدعوة"}</span>
+            <span className="font-display text-2xl text-[#8A6A1F]">{sender || "من يحبك"}</span>
             <span className="h-px w-16 bg-[#C9A24B]" />
           </div>
 
@@ -187,7 +187,7 @@ export function RoyalEleganceTemplate({ recipient, sender, message, config, extr
           <span className="relative text-7xl xmas-glow">👑</span>
           <h3 className="xmas-name relative mt-6 font-display text-[clamp(2.4rem,8vw,4.2rem)] leading-tight text-[#F0D488]">ختام ملكي</h3>
           <p className="relative mx-auto mt-5 max-w-lg whitespace-pre-wrap break-words text-balance text-xl font-bold leading-10 text-[#F3E7C6]/90">
-            {config.closing || "كل سنة وأنتم الملوك والملكات في قلوبنا — شكرًا لحضوركم."}
+            {config.closing || "كل لحظة جميلة تستحق الاحتفال — وهذه واحدة منها. شكراً إنك في حياتي."}
           </p>
           {extraUrl ? (
             <a href={extraUrl} target="_blank" rel="noopener noreferrer" className="btn btn-lime btn-lg relative mt-8">🎁 هدية إضافية</a>
@@ -340,7 +340,7 @@ export function ModernEditorialTemplate({ recipient, sender, message, config, ex
             <div className="col-span-12 flex flex-col justify-center sm:col-span-5">
               <span className="text-xs font-black tracking-[.3em]" style={{ color: accent }}>FEATURE / 01</span>
               <p className="mt-3 whitespace-pre-wrap break-words text-balance text-2xl font-black leading-[1.35] sm:text-[1.7rem]">
-                {message || "في هذا العدد: لحظات لا تُنسى، صور من القلب، ودعوة إلى الفرح."}
+                {message || "في هذا العدد: لحظات لا تُنسى، صور من القلب، وهدية صغيرة صنعتها لك."}
               </p>
             </div>
             <div className="col-span-6 sm:col-span-4">
@@ -508,10 +508,10 @@ export function MinimalLuxuryTemplate({ recipient, sender, message, config, extr
           </h2>
           <span className="relative mt-6 block h-px w-24 bg-[#B79B5E]" />
           <p className="relative mt-6 max-w-sm text-balance text-base font-semibold leading-8 text-[#6E6757]">
-            دعوة هادئة وأنيقة من {sender || "فرحة ديجيتال"} — التفاصيل البسيطة هي الأرقى دائمًا.
+            هدية هادئة وأنيقة من {sender || "فرحة ديجيتال"} — التفاصيل البسيطة تقول الكثير.
           </p>
           <button type="button" onClick={() => { setStep(1); fx.pop("stars"); playSound("pop"); }} className="relative mt-9 border-b-2 border-ink pb-1 font-display text-2xl text-ink transition hover:text-[#8A6A1F]">
-            افتح الدعوة
+            افتح هديتك
           </button>
           <div className="relative mt-8"><SceneDots count={3} index={step} onPick={setStep} /></div>
         </div>

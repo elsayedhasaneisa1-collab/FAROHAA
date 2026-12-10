@@ -53,7 +53,7 @@ export default async function HomePage() {
               </p>
               <div className="rise-in mt-9 flex flex-wrap gap-3" style={{ animationDelay: "360ms" }}>
                 <Link href="/dashboard/new" className="btn btn-ink btn-lg">اصنع هديتك مجاناً <ArrowLeft className="size-5" /></Link>
-                <a href="#how" className="btn btn-white btn-lg">جرّبها قبل ما تبدأ <MoveUpLeft className="size-4" /></a>
+                <Link href="/templates" className="btn btn-white btn-lg">عاين القوالب قبل ما تبدأ <MoveUpLeft className="size-4" /></Link>
               </div>
               <p className="rise-in mt-5 flex items-center gap-2 text-sm font-bold text-ink-soft" style={{ animationDelay: "420ms" }}>
                 <Check className="size-4 text-flame" /> من غير كارت بنكي. من غير تعقيد. من قلبك للقلب.

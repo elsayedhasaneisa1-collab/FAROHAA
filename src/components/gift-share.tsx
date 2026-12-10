@@ -3,17 +3,20 @@
 import { useState } from "react";
 import { Check, Copy, MessageCircle, Share2 } from "lucide-react";
 import { playSound } from "@/lib/sound";
+import { getTemplate } from "@/lib/templates";
 
-/** Post-open viral sharing row: WhatsApp, native share, and copy link. */
-export function GiftShare({ recipient }: { recipient: string }) {
+/** Post-open sharing row that keeps the share copy specific to the gift's template. */
+export function GiftShare({ recipient, templateId }: { recipient: string; templateId: string }) {
   const [copied, setCopied] = useState(false);
+  const template = getTemplate(templateId);
+  const title = `هدية ${template.name} من فرحة ديجيتال`;
 
   function currentUrl() {
     return typeof window !== "undefined" ? window.location.href : "";
   }
 
   function shareText() {
-    return `هدية Christmas Magic من فرحة ديجيتال لـ ${recipient || "صديقك"} 🎄 افتحها:`;
+    return `هدية ${template.name} من فرحة ديجيتال لـ ${recipient || "صديقك"} 🎁 افتحها:`;
   }
 
   function openWhatsApp() {
@@ -29,7 +32,7 @@ export function GiftShare({ recipient }: { recipient: string }) {
     playSound("pop");
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
-        await navigator.share({ title: "Christmas Magic — فرحة ديجيتال", text: shareText(), url });
+        await navigator.share({ title, text: shareText(), url });
         return;
       } catch {
         // User cancelled or native share failed — fall through to copy.

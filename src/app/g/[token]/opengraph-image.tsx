@@ -15,10 +15,14 @@ const dateFormat = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeS
 
 const OG_BACKGROUND: Record<string, string> = {
   christmas: "#0B241C",
+  eid: "#151311",
+  graduation: "#9FD8FF",
 };
 
 const HIGHLIGHT: Record<string, string> = {
   christmas: "سحر الكريسماس 🎄",
+  eid: "فرحة العيد 🌙",
+  graduation: "تستاهل الفخر 🎓",
 };
 
 const findGift = getPublishedGiftByToken;

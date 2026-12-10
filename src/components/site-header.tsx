@@ -50,10 +50,10 @@ export function SiteHeader() {
           </Link>
 
           <nav className="hidden items-center gap-7 text-sm font-bold lg:flex" aria-label="القائمة الرئيسية">
-            {NAV_LINKS.slice(0, 3).map((link) => (
-              <a key={link.href} href={link.href} className="decoration-flame decoration-2 underline-offset-4 transition hover:-translate-y-0.5 hover:underline">
+            {NAV_LINKS.slice(0, 4).map((link) => (
+              <Link key={link.href} href={link.href} className="decoration-flame decoration-2 underline-offset-4 transition hover:-translate-y-0.5 hover:underline">
                 {link.label}
-              </a>
+              </Link>
             ))}
           </nav>
 
