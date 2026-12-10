@@ -148,7 +148,6 @@ export async function compressImage(buffer: Buffer, validated: ValidatedImage): 
       .resize({ width: MAX_EDGE_PX, height: MAX_EDGE_PX, fit: "inside", withoutEnlargement: true });
 
     const output = await pipeline.webp({ quality: WEBP_QUALITY, effort: 4 }).toBuffer();
-    const meta = await sharp(output).metadata();
     const hash = sha256(output);
 
     return {

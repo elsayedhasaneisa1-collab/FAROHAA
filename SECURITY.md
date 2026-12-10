@@ -61,9 +61,10 @@ migration يفعّل RLS على **كل** جداول `public` عبر loop، ثم 
 
 ## 6. الاختبارات
 ```
-npx vitest run tests/security.test.ts
+npm test
+# Set DATABASE_URL or SUPABASE_DB_URL to run the PostgreSQL integration suite.
 ```
-17 اختبار يغطون الـ13 سيناريو المطلوبة (صلاحيات، self-role، سعر، idempotency، race، append-only، عزل البائع، تحميل، جلسة منتهية، anon، rate limit، مراجعة الرصيد). يتم التنفيذ بأدوار Postgres حقيقية (`authenticated`, `anon`, `service_role`).
+4 اختبارات مساعدة تعمل بدون إعدادات، و17 اختبار PostgreSQL للتكامل يغطون الـ13 سيناريو المطلوبة (صلاحيات، self-role، سعر، idempotency، race، append-only، عزل البائع، تحميل، جلسة منتهية، anon، rate limit، مراجعة الرصيد). يتم تنفيذ اختبارات التكامل بأدوار Postgres حقيقية (`authenticated`, `anon`, `service_role`) وتتخطى نفسها بوضوح إذا لم يتم ضبط قاعدة البيانات.
 
 ## 7. ما يجب فعله في لوحة Supabase
 - Auth: تأكيد الإيميل مفعل، password policy قوية (min 12 + leaked password protection)، rate limits، CAPTCHA.

@@ -2,13 +2,10 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 
-const databaseUrl = process.env.SUPABASE_DB_URL || process.env.DATABASE_URL;
+const databaseUrl = (process.env.SUPABASE_DB_URL || process.env.DATABASE_URL)?.trim() || undefined;
 
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL (or SUPABASE_DB_URL) is required");
-}
-
-function shouldUseSsl(connectionString: string): boolean {
+function shouldUseSsl(connectionString: string | undefined): boolean {
+  if (!connectionString) return false;
   const override = process.env.DATABASE_SSL?.trim().toLowerCase();
   if (override === "true" || override === "1" || override === "require") return true;
   if (override === "false" || override === "0" || override === "disable") return false;
@@ -25,8 +22,7 @@ function shouldUseSsl(connectionString: string): boolean {
 }
 
 export function isSupabaseDatabaseUrl(): boolean {
-  if (!databaseUrl) return false;
-  return databaseUrl.includes("supabase.co") || databaseUrl.includes("supabase.com");
+  return Boolean(databaseUrl && (databaseUrl.includes("supabase.co") || databaseUrl.includes("supabase.com")));
 }
 
 const poolMax = Number(process.env.DB_POOL_MAX);
@@ -39,6 +35,7 @@ const globalForDb = globalThis as typeof globalThis & {
 export const pool =
   globalForDb.__arenaNextJsPostgresqlPool ??
   new Pool({
+    // pg opens connections on first use, so Next.js can build without production secrets.
     connectionString: databaseUrl,
     max: Number.isInteger(poolMax) && poolMax > 0 ? poolMax : 10,
     idleTimeoutMillis: 30_000,

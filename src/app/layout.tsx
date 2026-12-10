@@ -49,6 +49,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* This root layout intentionally applies the brand fonts across every App Router page. */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500..800&family=Lalezar&family=Readex+Pro:wght@300..700&display=swap" />
         <noscript>
           <style>{".reveal{opacity:1!important;transform:none!important}"}</style>
