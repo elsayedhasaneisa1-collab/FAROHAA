@@ -1,5 +1,5 @@
 -- =============================================================================
--- FAROHAA — FULL RESET + FRESH SCHEMA + OWNER ACCOUNT (one-shot script)
+-- FAROHAA — FULL RESET + FRESH SCHEMA (one-shot script)
 -- Generated for the incident: "all SQL failed / template_categories slug missing".
 --
 -- HOW TO RUN:
@@ -8,12 +8,11 @@
 --
 -- WARNING: This DROPS and recreates the public schema, deleting ALL FAROHAA data,
 -- users, gifts, templates and logs in this database. It does NOT touch Supabase's
--- own auth/storage internal schemas/roles. Re-runnable (the owner upsert is safe).
+-- own auth/storage internal schemas/roles. Owner setup must be done manually below.
 --
--- OWNER LOGIN (the app's existing email+password / scrypt sessions):
---   Email:    owner@farohaa.app
---   Password: Farha#Owner2026!
--- After logging in open /owner. Change the password from the app when available.
+-- OWNER SETUP:
+--   Register or sign in through the app, then grant the owner role to that
+--   existing account with: SELECT public.make_owner('<auth-user-uuid>');
 -- =============================================================================
 
 BEGIN;
@@ -1490,27 +1489,5 @@ GRANT ALL ON public.platform_settings TO service_role;
 --   4) Sign in at /login and open /owner.
 -- =============================================================================
 
-
--- -----------------------------------------------------------------------------
--- OWNER ACCOUNT (scrypt hash compatible with src/lib/auth.ts verifyPassword)
--- -----------------------------------------------------------------------------
-INSERT INTO public.users (id, email, name, password_hash, role, avatar_url, is_active, created_at, updated_at)
-VALUES (
-  '00000000-0000-4000-8000-0000000000a1',
-  'owner@farohaa.app',
-  'المالك',
-  'scrypt$e4dfc1ebc6f3f60ca34c017bc7342ea5$072ccddeb89ebab10319fa1955e4dce95864931190cded1c4dc8a8c173cc6bd0a36defa795e043e03a1cf7495d0afbfaf36a53b68cc76fcc2e8a9f511d522108',
-  'owner',
-  '',
-  true,
-  now(),
-  now()
-)
-ON CONFLICT (email) DO UPDATE
-  SET name = EXCLUDED.name,
-      password_hash = EXCLUDED.password_hash,
-      role = 'owner',
-      is_active = true,
-      updated_at = now();
 
 COMMIT;
